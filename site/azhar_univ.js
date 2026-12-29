@@ -1,74 +1,30 @@
-// Historic Al-Azhar University (BL[4572]) and Mashiakhat Al-Azhar (BL[3575]) beside Al-Azhar Mosque in Old Cairo.
-// Self-contained ES module: reuses landmarks.js's shared `marks.mat` (zero extra building shader compiles),
-// emits m=14 warm lanterns picked up automatically by light.js, and provides a headless geometry builder for Node tests.
+// Al-Azhar beside its mosque, drawn from photographs on the mapped outlines:
+//   the Al-Azhar administration building of 1936 (keel-arched corner portal, arcaded wings, trefoil crest),
+//   the Imam Muhammad Abduh Hall of 1946 (fan-shaped auditorium, octagonal tower with an open gallery and a small dome)
+//   and the plain stone faculty blocks of the Darrasa campus behind them, all by the architect Ahmed Charmi.
+// Shares the monuments' material (landmarks.js), so no extra shader is compiled. Lanterns (part 14) are found by light.js.
 
 const TAU = Math.PI * 2;
 const clamp = (v, a, b) => (v < a ? a : v > b ? b : v);
 const lerp = (a, b, t) => a + (b - a) * t;
+const hash = (a, b = 0) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 
-// Verified OSM footprints (metres: [x_east, y_north]) used as resilient fallbacks if BL is omitted or reordered.
-const FALLBACK = {
-  univ: {
-    idx: 4572,
-    name: 'Al-Azhar University',
-    info: 'Historic campus beside Al-Azhar Mosque, founded alongside the mosque in 970–972 CE and formalized as a modern university in 1961. Footprint mapped, Neo-Islamic facades and domes modelled.',
-    h: 21.7,
-    pts: [
-      [2235.9, -452.5], [2248.9, -456.8], [2250.1, -455.8], [2257.5, -438.9],
-      [2262.5, -437.2], [2263.7, -440.3], [2267.2, -441.5], [2280.1, -435.7],
-      [2281.7, -431.8], [2279.7, -428.7], [2285.3, -426.7], [2303.9, -435.1],
-      [2309.2, -421.2], [2276.0, -407.0], [2275.0, -411.0], [2253.5, -419.8],
-      [2250.9, -417.5],
-    ],
-  },
-  mashiakha: {
-    idx: 3575,
-    name: 'Mashiakhat Al-Azhar',
-    info: 'Seat of the Grand Imam and administrative headquarters of Al-Azhar on Al-Azhar Street, directly opposite the historic mosque. Footprint mapped, colonnade and ceremonial domes modelled.',
-    h: 19.0,
-    pts: [
-      [2062.4, -276.8], [2128.6, -272.7], [2135.2, -257.0],
-      [2083.9, -238.1], [2073.9, -242.2],
-    ],
-  },
+// Outlines by place in buildings.json: first corner in metres guards against a reordered file, h is the height drawn
+const SITE = {
+  admin: { name: 'Al-Azhar Administration', at: [[3575, 2062.4, -276.8, 19]] },
+  hall: { name: 'Imam Muhammad Abduh Hall', at: [[3621, 2195.9, -355.8, 20.5], [4590, 2157.6, -299.1, 4.4], [4664, 2157.1, -297.8, 3.4], [4578, 2186.3, -328.4, 3], [10901, 2280.8, -332.7, 3.4]] },
+  univ: { name: 'Al-Azhar University', at: [[4574, 2299.5, -404.5, 16.6], [3589, 2179.4, -438.3, 16], [4572, 2235.9, -452.5, 17.4], [3622, 2251.3, -461.7, 17.2]] },
 };
 
-// Material IDs matching landmarks.js `marks.mat`
-const M = {
-  STONE: 0,
-  PLASTER: 1,
-  MARBLE: 2,
-  GLASS: 4,
-  BRASS: 5,
-  WOOD: 6,
-  ABLAQ: 10,
-  FAIENCE: 11,
-  PAVING: 12,
-  LANTERN: 14,
-  VEIN: 18,
-  SCREEN: 31,
-};
-
-// Calibrated palette (landmarks.js multiplies aC.rgb by 2.32 -> 110 is neutral 1.0, matched to Al-Azhar Mosque)
+// Parts of the shared material: 0 cut stone, 1 plaster, 2 marble, 4 glass, 5 brass, 6 wooden shutters, 12 paving,
+// 13 red granite, 14 lantern, 30 large stone panels (tint: 0, brightness, warmth), 31 pierced screen
+const M = { STONE: 0, PLASTER: 1, MARBLE: 2, GLASS: 4, BRASS: 5, WOOD: 6, PAVING: 12, GRANITE: 13, LANTERN: 14, PANEL: 30, SCREEN: 31 };
 const C = {
-  stone: [116, 110, 101],
-  stoneDark: [103, 97, 88],
-  stoneTrim: [128, 122, 112],
-  dome: [122, 115, 104],
-  plaster: [128, 122, 112],
-  marble: [109, 107, 104],
-  vein: [114, 110, 104],
-  ablaq: [116, 111, 104],
-  faience: [112, 114, 114],
-  glass: [112, 112, 112],
-  wood: [162, 146, 130],
-  screen: [116, 112, 105],
-  brass: [118, 114, 106],
-  paving: [124, 120, 114],
-  lantern: [255, 198, 112],
+  ash: [118, 109, 96], ashTrim: [128, 119, 106], ashDark: [100, 92, 80], cream: [140, 136, 126],
+  panel: [0, 88, 215], panelTrim: [0, 97, 215], panelDark: [0, 70, 215], pale: [0, 95, 200], dome: [0, 112, 135],
+  marble: [118, 116, 112], glass: [112, 112, 112], wood: [150, 132, 116], door: [120, 92, 74], screen: [140, 136, 128],
+  granite: [112, 104, 98], paving: [112, 108, 102], brass: [80, 80, 76], lantern: [255, 198, 112], dark: [26, 23, 20],
 };
-
-// ---- 2D polygon utilities (in map coords [x_east, y_north], CCW positive area)
 
 function signedArea2D(pts) {
   let a = 0;
@@ -79,62 +35,6 @@ function signedArea2D(pts) {
   return a * 0.5;
 }
 
-function pointInPoly2D(pts, x, y) {
-  let inside = false;
-  for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) {
-    const xi = pts[i][0], yi = pts[i][1];
-    const xj = pts[j][0], yj = pts[j][1];
-    if ((yi > y) !== (yj > y) && x < ((xj - xi) * (y - yi)) / (yj - yi) + xi) {
-      inside = !inside;
-    }
-  }
-  return inside;
-}
-
-function distToPoly2D(pts, x, y) {
-  let best = 1e9;
-  for (let i = 0, n = pts.length; i < n; i++) {
-    const a = pts[i], b = pts[(i + 1) % n];
-    const dx = b[0] - a[0], dy = b[1] - a[1];
-    const l2 = dx * dx + dy * dy || 1;
-    const t = clamp(((x - a[0]) * dx + (y - a[1]) * dy) / l2, 0, 1);
-    const d = Math.hypot(x - (a[0] + dx * t), y - (a[1] + dy * t));
-    if (d < best) best = d;
-  }
-  return pointInPoly2D(pts, x, y) ? best : -best;
-}
-
-// Find the point inside `pts` (optionally biased toward a target point) with maximum inscribed clearance.
-function findInscribedCenter(pts, xMin, xMax, yMin, yMax, step = 1.0, filter = null) {
-  let bestX = 0, bestY = 0, bestD = -1e9;
-  for (let x = xMin; x <= xMax; x += step) {
-    for (let y = yMin; y <= yMax; y += step) {
-      if (filter && !filter(x, y)) continue;
-      const d = distToPoly2D(pts, x, y);
-      if (d > bestD) {
-        bestD = d;
-        bestX = x;
-        bestY = y;
-      }
-    }
-  }
-  // Local refinement pass
-  const rStep = step * 0.25;
-  for (let x = bestX - step; x <= bestX + step; x += rStep) {
-    for (let y = bestY - step; y <= bestY + step; y += rStep) {
-      if (filter && !filter(x, y)) continue;
-      const d = distToPoly2D(pts, x, y);
-      if (d > bestD) {
-        bestD = d;
-        bestX = x;
-        bestY = y;
-      }
-    }
-  }
-  return { x: bestX, y: bestY, r: bestD };
-}
-
-// Simple ear-clipping triangulator for arbitrary simple CCW 2D polygons (no Three.js dependency).
 function triangulateCCW(pts) {
   const n = pts.length;
   if (n < 3) return [];
@@ -179,108 +79,6 @@ function triangulateCCW(pts) {
 }
 
 // Inward mitered offset ring for parapet inner wall & roof slab framing (clamped miter to stay inside).
-function insetRing(pts, inset) {
-  const n = pts.length;
-  const out = new Array(n);
-  for (let i = 0; i < n; i++) {
-    const p0 = pts[(i + n - 1) % n], p1 = pts[i], p2 = pts[(i + 1) % n];
-    const dx1 = p1[0] - p0[0], dy1 = p1[1] - p0[1], l1 = Math.hypot(dx1, dy1) || 1;
-    const dx2 = p2[0] - p1[0], dy2 = p2[1] - p1[1], l2 = Math.hypot(dx2, dy2) || 1;
-    // Inward normals for CCW polygon in (x, y_map): (-dy/l, dx/l)
-    const n1x = -dy1 / l1, n1y = dx1 / l1;
-    const n2x = -dy2 / l2, n2y = dx2 / l2;
-    let bx = n1x + n2x, by = n1y + n2y;
-    const bl = Math.hypot(bx, by);
-    if (bl < 1e-4) {
-      out[i] = [p1[0] + n1x * inset, p1[1] + n1y * inset];
-    } else {
-      bx /= bl; by /= bl;
-      const denom = Math.max(0.45, bx * n1x + by * n1y);
-      const dist = Math.min(inset * 1.8, inset / denom);
-      out[i] = [p1[0] + bx * dist, p1[1] + by * dist];
-    }
-  }
-  return out;
-}
-
-// ---- Footprint extraction & city data preparation
-
-function locateBuilding(BL, fb) {
-  if (!Array.isArray(BL)) return -1;
-  const x0 = Math.round(fb.pts[0][0] * 10), y0 = Math.round(fb.pts[0][1] * 10);
-  const nameRe = new RegExp(fb.name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i');
-  const match = (b) => {
-    if (!b || !b[4] || !b[4][0]) return false;
-    if (b[2] && nameRe.test(b[2])) return true;
-    const r = b[4][0];
-    return Math.hypot(r[0] - x0, r[1] - y0) < 35;
-  };
-  if (match(BL[fb.idx])) return fb.idx;
-  for (let i = 0; i < BL.length; i++) {
-    if (BL[i]?.[2] && nameRe.test(BL[i][2])) return i;
-  }
-  for (let i = 0; i < BL.length; i++) {
-    const r = BL[i]?.[4]?.[0];
-    if (r && Math.hypot(r[0] - x0, r[1] - y0) < 50) return i;
-  }
-  return -1;
-}
-
-function buildMeta(BL, fb) {
-  const idx = locateBuilding(BL, fb);
-  let pts = fb.pts.map((p) => [p[0], p[1]]);
-  let h = fb.h;
-  let name = fb.name;
-  if (idx >= 0) {
-    const b = BL[idx];
-    const r = b[4][0];
-    pts = [];
-    for (let i = 0; i < r.length; i += 2) pts.push([r[i] / 10, r[i + 1] / 10]);
-    h = b[0] > 0 ? b[0] / 10 : fb.h;
-    if (b[2]) name = b[2];
-    // Hide generic red-brick box while preserving collision solid (inBuilding) and rooftop height
-    b[5] = 9;
-  }
-  // Ensure CCW winding in map coordinates (x east, y north)
-  if (signedArea2D(pts) < 0) pts.reverse();
-
-  let sx = 0, sy = 0, x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
-  for (const [x, y] of pts) {
-    sx += x; sy += y;
-    if (x < x0) x0 = x; if (x > x1) x1 = x;
-    if (y < y0) y0 = y; if (y > y1) y1 = y;
-  }
-  const cx = sx / pts.length, cy = sy / pts.length;
-  // Local map coords [lx, ly_map] and local scene coords [lx, lz = -ly_map]
-  const localMap = pts.map(([x, y]) => [x - cx, y - cy]);
-  const localScene = pts.map(([x, y]) => [x - cx, -(y - cy)]);
-  let r = 0;
-  for (const [lx, lz] of localScene) r = Math.max(r, Math.hypot(lx, lz));
-
-  return {
-    idx,
-    name,
-    info: fb.info,
-    h,
-    cx,
-    cy,
-    r,
-    bboxMap: [x0 - cx, x1 - cx, y0 - cy, y1 - cy],
-    pts,
-    localMap,
-    localScene,
-  };
-}
-
-export function prepAzharUniv({ BL } = {}) {
-  return {
-    univ: buildMeta(BL, FALLBACK.univ),
-    mashiakha: buildMeta(BL, FALLBACK.mashiakha),
-  };
-}
-
-// ---- Geometry Builder (`Mk`) matching landmarks.js `marks.mat` attributes
-
 class Mk {
   constructor() {
     this.p = []; // Float32 x,y,z
@@ -491,1183 +289,593 @@ class Mk {
     return g;
   }
 }
+// ---- outlines
 
-// ---- Reusable Neo-Islamic Architectural Components
+const ccw = (p) => (signedArea2D(p) < 0 ? p.slice().reverse() : p);
+// move a ring outward by d metres (inward when negative)
+function grow(pts, d) {
+  const n = pts.length;
+  return pts.map((p, i) => {
+    const a = pts[(i + n - 1) % n], b = pts[(i + 1) % n];
+    let x1 = p[0] - a[0], y1 = p[1] - a[1], x2 = b[0] - p[0], y2 = b[1] - p[1];
+    const l1 = Math.hypot(x1, y1) || 1, l2 = Math.hypot(x2, y2) || 1;
+    x1 /= l1; y1 /= l1; x2 /= l2; y2 /= l2;
+    let mx = y1 + y2, my = -(x1 + x2);
+    const l = Math.hypot(mx, my) || 1;
+    mx /= l; my /= l;
+    const k = d / Math.max(0.5, mx * y1 - my * x1);
+    return [p[0] + mx * k, p[1] + my * k];
+  });
+}
+const lenOf = (r, i) => Math.hypot(r[(i + 1) % r.length][0] - r[i][0], r[(i + 1) % r.length][1] - r[i][1]);
 
-// Pointed Mamluk arch helper: curve points [u, y] from left spring (u0, yS) over apex (uMid, yA) to right spring (u1, yS).
-function pointedArchPoints(u0, u1, yS, yA, halfSegs = 4) {
-  const um = (u0 + u1) * 0.5;
-  const hw = (u1 - u0) * 0.5;
-  const rise = Math.max(0.05, yA - yS);
-  const pts = [];
-  for (let i = 0; i <= halfSegs * 2; i++) {
-    const s = i / halfSegs - 1; // -1 .. 0 .. +1
-    const t = 1 - Math.abs(s);  // 0 at spring .. 1 at apex
-    // Pointed ogival profile: steeper start, crisp pointed crown
-    const y = yS + rise * Math.pow(Math.sin(t * Math.PI * 0.5), 0.78);
-    const u = um + Math.sign(s) * hw * Math.pow(Math.abs(s), 0.88);
-    pts.push([u, y]);
-  }
-  return pts;
+function find(BL, [idx, x, y]) {
+  const hit = (b) => { const r = b?.[4] && (Array.isArray(b[4][0]) ? b[4][0] : b[4]); return r && Math.hypot(r[0] / 10 - x, r[1] / 10 - y) < 0.4; };
+  if (!Array.isArray(BL)) return -1;
+  return hit(BL[idx]) ? idx : BL.findIndex(hit);
 }
 
-// Recessed pointed-arch window bay (authored in current wall-local frame):
-// Builds an open projecting carved stone surround (zero occluding front face over the glass!),
-// recessed glass/screen pane proud of the base wall (no z-fighting), mashrabiya mullions,
-// pointed arch spandrels + shadowed intrados soffit, and projecting sill.
-function addPointedWindow(mk, u0, u1, y0, y1, dBase, frameDepth, opts = {}) {
-  const {
-    matFill = M.GLASS,
-    colFill = C.glass,
-    colTrim = C.stoneTrim,
-    frameW = 0.16,
-    withMashrabiya = true,
-    withScreenTop = false,
-    withSill = true,
-    halfSegs = 2,
-    aoBase = 210,
-  } = opts;
-  const w = u1 - u0;
-  const h = y1 - y0;
-  const dWall = dBase + frameDepth;
-  const dIn = dBase + 0.025;
-  const rise = Math.min(w * 0.42, h * 0.30);
-  const yS = y1 - rise;
-  const arch = pointedArchPoints(u0, u1, yS, y1, halfSegs);
-
-  // Open 3-sided carved stone surround (left jamb strip, right jamb strip, top lintel strip)
-  // Leaves [u0..u1] x [y0..y1] completely open so recessed glass at dIn is 100% visible!
-  if (frameW > 0.01) {
-    mk.box(u0 - frameW, y0, dBase, u0, y1 + frameW, dWall, colTrim, M.STONE, aoBase - 25, aoBase + 15, 'krbt');
-    mk.box(u1, y0, dBase, u1 + frameW, y1 + frameW, dWall, colTrim, M.STONE, aoBase - 25, aoBase + 15, 'klbt');
-    mk.box(u0 - frameW, y1, dBase, u1 + frameW, y1 + frameW, dWall, colTrim, M.STONE, aoBase, aoBase + 20, 'kb');
-  }
-
-  // Recessed glazed / screen pane
-  mk.quad([u0, y0, dIn], [u1, y0, dIn], [u1, y1, dIn], [u0, y1, dIn], colFill, matFill, aoBase * 0.72, aoBase * 0.72, aoBase * 0.85, aoBase * 0.85);
-
-  // Optional carved Islamic stone screen in upper arch tympanum
-  if (withScreenTop) {
-    const dScr = dIn + 0.03;
-    mk.quad([u0 + 0.03, yS - 0.10, dScr], [u1 - 0.03, yS - 0.10, dScr], [u1 - 0.03, y1 - 0.02, dScr], [u0 + 0.03, y1 - 0.02, dScr], C.screen, M.SCREEN, 150, 150, 180, 180);
-  }
-
-  // Lightweight carved wood mashrabiya mullions (front + shadow relief, compact tri count)
-  if (withMashrabiya) {
-    const um = (u0 + u1) * 0.5;
-    const dW = dIn + 0.05;
-    mk.quad([um - 0.045, y0, dW], [um + 0.045, y0, dW], [um + 0.045, yS + 0.04, dW], [um - 0.045, yS + 0.04, dW], C.wood, M.WOOD, 145, 145, 175, 175);
-    mk.quad([u0, yS - 0.06, dW], [u1, yS - 0.06, dW], [u1, yS + 0.03, dW], [u0, yS + 0.03, dW], C.wood, M.WOOD, 150, 150, 172, 172);
-    if (h > 2.2) {
-      const yMid = y0 + (yS - y0) * 0.42;
-      mk.quad([u0, yMid - 0.035, dW], [u1, yMid - 0.035, dW], [u1, yMid + 0.035, dW], [u0, yMid + 0.035, dW], C.wood, M.WOOD, 150, 150, 165, 165);
+export function prepAzharUniv({ BL } = {}) {
+  const out = {};
+  for (const k in SITE) {
+    const parts = [];
+    for (const q of SITE[k].at) {
+      const idx = find(BL, q);
+      if (idx < 0) continue;
+      const b = BL[idx], r = Array.isArray(b[4][0]) ? b[4][0] : b[4], pts = [];
+      for (let i = 0; i < r.length; i += 2) pts.push([r[i] / 10, r[i + 1] / 10]);
+      // the plain box is hidden here and stays solid, as tall as the building drawn in its place
+      b[5] = 9; b[0] = Math.round(q[3] * 10);
+      if (k !== 'hall' || parts.length === 0) b[2] = SITE[k].name;
+      parts.push({ idx, key: q[0], h: q[3], pts: ccw(pts) });
     }
+    if (!parts.length) continue;
+    let x0 = 1e9, x1 = -1e9, y0 = 1e9, y1 = -1e9;
+    for (const p of parts) for (const [x, y] of p.pts) { x0 = Math.min(x0, x); x1 = Math.max(x1, x); y0 = Math.min(y0, y); y1 = Math.max(y1, y); }
+    const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2;
+    for (const p of parts) p.loc = p.pts.map(([x, y]) => [x - cx, y - cy]);
+    out[k] = { key: k, name: SITE[k].name, cx, cy, r: Math.hypot(x1 - x0, y1 - y0) / 2, box: [x0 - cx, x1 - cx, y0 - cy, y1 - cy], h: Math.max(...parts.map((p) => p.h)), parts };
   }
-
-  // Side jamb inner reveals (facing into the recessed opening)
-  mk.quad([u0, y0, dIn], [u0, y0, dWall], [u0, yS, dWall], [u0, yS, dIn], colTrim, M.STONE, 105, 175, 195, 115);
-  mk.quad([u1, y0, dWall], [u1, y0, dIn], [u1, yS, dIn], [u1, yS, dWall], colTrim, M.STONE, 175, 105, 115, 195);
-  // Bottom sill reveal
-  mk.quad([u0, y0, dWall], [u1, y0, dWall], [u1, y0, dIn], [u0, y0, dIn], colTrim, M.STONE, 200, 200, 125, 125);
-
-  // Arch spandrel front triangles + arch intrados soffit
-  const midIdx = halfSegs;
-  for (let i = 0; i < arch.length - 1; i++) {
-    const a = arch[i], b = arch[i + 1];
-    const cornerU = i < midIdx ? u0 : u1;
-    mk.tri([a[0], a[1], dWall], [b[0], b[1], dWall], [cornerU, y1, dWall], colTrim, M.STONE, aoBase, aoBase, aoBase + 10);
-    mk.quad([a[0], a[1], dIn], [b[0], b[1], dIn], [b[0], b[1], dWall], [a[0], a[1], dWall], colTrim, M.STONE, 95, 95, 155, 155);
-  }
-
-  // Projecting carved stone sill
-  if (withSill) {
-    mk.box(u0 - frameW - 0.06, y0 - 0.14, dBase, u1 + frameW + 0.06, y0, dWall + 0.10, colTrim, M.STONE, 145, 225, 'k');
-  }
+  return out;
 }
 
-// Paired or single pale marble column with plinth & carved capital (in current frame)
-function addColumn(mk, u, y0, y1, d, r, hi, colMat = M.MARBLE, colRgb = C.marble) {
-  const segs = hi ? 8 : 5;
-  const bh = Math.min(0.45, (y1 - y0) * 0.12);
-  const ch = Math.min(0.42, (y1 - y0) * 0.11);
-  // Square plinth base
-  mk.box(u - r * 1.45, y0, d - r * 1.45, u + r * 1.45, y0 + bh, d + r * 1.45, C.stoneTrim, M.STONE, 120, 205, 'b');
-  // Smooth marble shaft
-  mk.cyl(u, y0 + bh, d, r, r * 0.92, y1 - y0 - bh - ch, segs, colRgb, colMat, 180, 225, false, false);
-  // Flared capital & abacus
-  mk.cyl(u, y1 - ch, d, r * 0.92, r * 1.38, ch * 0.7, segs, C.stoneTrim, M.STONE, 175, 220, false, false);
-  mk.box(u - r * 1.5, y1 - ch * 0.3, d - r * 1.5, u + r * 1.5, y1, d + r * 1.5, C.stoneTrim, M.STONE, 165, 225, '');
+// ---- walls with real openings
+
+const onWall = (mk, a, b, y = 0) => mk.wall(a[0], -a[1], b[0], -b[1], y);
+
+function archPts(u0, u1, yS, yA, pointed, n) {
+  const m = (u0 + u1) / 2, w = (u1 - u0) / 2, h = yA - yS, o = [];
+  for (let k = 0; k <= n * 2; k++) {
+    const t = k / n - 1, s = Math.abs(t);
+    if (pointed) { // keel arch: round shoulders, straight sides to the point
+      const e = s > 0.72 ? h * 0.46 * Math.sqrt(Math.max(0, 1 - ((s - 0.72) / 0.28) ** 2)) : h * (0.46 + 0.54 * (1 - s / 0.72));
+      o.push([m + t * w, yS + e]);
+    } else o.push([m - Math.cos((k / n / 2) * Math.PI) * w, yS + Math.sin((k / n / 2) * Math.PI) * h]);
+  }
+  return o;
 }
 
-// Stepped Mamluk stone merlon along parapet in current wall frame (2-tier stepped crest, crisp & lightweight)
-function addMerlon(mk, uCenter, yBase, dFront, dBack, w = 0.90, h = 0.86) {
-  const h1 = h * 0.46;
-  mk.box(uCenter - w * 0.50, yBase, dBack, uCenter + w * 0.50, yBase + h1, dFront, C.stoneTrim, M.STONE, 208, 236, 'b');
-  mk.box(uCenter - w * 0.24, yBase + h1, dBack, uCenter + w * 0.24, yBase + h, dFront, C.stoneTrim, M.STONE, 230, 250, 'b');
+// op: {u0,u1,y0,y1, a: 0 square | 1 round | 2 keel, s: spring height, d: depth, p: pane 'w' shutters 'g' glass 'k' door 'v' screen 'o' open 'x' dark}
+const PANE = { w: [C.wood, M.WOOD], g: [C.glass, M.GLASS], k: [C.door, M.WOOD], v: [C.screen, M.SCREEN], x: [C.dark, M.PLASTER] };
+function pane(mk, o, d, ao) {
+  const q = PANE[o.p];
+  if (!q) return;
+  mk.quad([o.u0, o.y0, d], [o.u1, o.y0, d], [o.u1, o.y1, d], [o.u0, o.y1, d], q[0], q[1], ao);
 }
 
-// Warm glowing Islamic lantern (m=14 + m=5 brass bracket/cap) at y <= 8.5m so light.js emits real street light!
-function addLantern(mk, u, y, d, wallMounted = true) {
-  if (wallMounted) {
-    // Brass wall bracket arm
-    mk.box(u - 0.05, y + 0.28, d - 0.02, u + 0.05, y + 0.36, d + 0.34, C.brass, M.BRASS, 170, 210, 'k');
-    d += 0.30;
-  } else {
-    // Hanging brass chain/rod
-    mk.box(u - 0.03, y + 0.28, d - 0.03, u + 0.03, y + 1.05, d + 0.03, C.brass, M.BRASS, 160, 195, '');
-  }
-  // Brass conical cap + bottom finial
-  mk.cyl(u, y + 0.16, d, 0.20, 0.04, 0.18, 6, C.brass, M.BRASS, 190, 230, true, false);
-  mk.cyl(u, y - 0.26, d, 0.03, 0.16, 0.10, 6, C.brass, M.BRASS, 180, 210, false, true);
-  // Warm amber glowing lantern body (m=14!)
-  mk.cyl(u, y - 0.16, d, 0.15, 0.18, 0.32, 6, C.lantern, M.LANTERN, 255, 255, false, false);
-}
-
-// Gilded brass crescent finial (`hilal`) atop domes
-function addFinial(mk, cx, y0, cz, s = 1.0, hi = true) {
-  const segs = hi ? 7 : 5;
-  // Spire shaft
-  mk.cyl(cx, y0 - 0.12 * s, cz, 0.14 * s, 0.045 * s, 2.35 * s, segs, C.brass, M.BRASS, 225, 255, true, false);
-  // Three stacked brass globes
-  for (const [gy, gr] of [[0.45, 0.26], [1.05, 0.20], [1.55, 0.15]]) {
-    const prof = [
-      [0.04 * s, y0 + (gy - gr) * s, 220],
-      [gr * s, y0 + gy * s, 250],
-      [0.04 * s, y0 + (gy + gr) * s, 255],
-    ];
-    mk.lathe(cx, cz, prof, segs, C.brass, M.BRASS);
-  }
-  // Crescent moon crown (built from small upright curved segments in XY plane)
-  const cy = y0 + 2.52 * s, cr = 0.42 * s, ct = 0.065 * s;
-  const nC = hi ? 6 : 4;
-  for (let i = 0; i < nC; i++) {
-    const a0 = lerp(-Math.PI * 0.72, Math.PI * 0.72, i / nC);
-    const a1 = lerp(-Math.PI * 0.72, Math.PI * 0.72, (i + 1) / nC);
-    const x0 = cx + Math.sin(a0) * cr, yA = cy - Math.cos(a0) * cr;
-    const x1 = cx + Math.sin(a1) * cr, yB = cy - Math.cos(a1) * cr;
-    const dx = x1 - x0, dy = yB - yA, l = Math.hypot(dx, dy) || 1;
-    const px = (-dy / l) * ct, py = (dx / l) * ct;
-    mk.quad(
-      [x0 - px, yA - py, cz + ct], [x1 - px, yB - py, cz + ct],
-      [x1 + px, yB + py, cz + ct], [x0 + px, yA + py, cz + ct],
-      C.brass, M.BRASS, 245, 245, 255, 255
-    );
-    mk.quad(
-      [x1 - px, yB - py, cz - ct], [x0 - px, yA - py, cz - ct],
-      [x0 + px, yA + py, cz - ct], [x1 + px, yB + py, cz - ct],
-      C.brass, M.BRASS, 245, 245, 255, 255
-    );
-  }
-}
-
-// Complete Neo-Islamic ribbed dome on octagonal drum with clerestory arches, faience collar & brass finial
-function addNeoIslamicDome(mk, cx, yBase, cz, R, hi = true, opts = {}) {
-  const {
-    drumH = R * 0.68,
-    domeH = R * 1.12,
-    plinthH = R * 0.30,
-    ribCount = 16,
-    ribAmp = 0.042,
-    finialScale = Math.max(0.65, R * 0.21),
-    withClerestory = true,
-  } = opts;
-  mk.resetFrame();
-
-  // 1. Chamfered square-to-octagonal transition plinth
-  const pR = R * 1.12;
-  mk.cyl(cx, yBase - 0.15, cz, pR, pR * 1.04, plinthH + 0.15, 8, C.stone, M.STONE, 165, 220, true, false);
-
-  // 2. Octagonal drum with recessed clerestory arched windows (on near LOD)
-  const yDrum0 = yBase + plinthH;
-  const yDrum1 = yDrum0 + drumH;
-  mk.cyl(cx, yDrum0, cz, R * 1.02, R * 1.02, drumH, 8, C.stone, M.STONE, 195, 232, false, false);
-
-  // Ablaq lower band + Turquoise faience frieze collar at top of drum
-  mk.cyl(cx, yDrum0 + 0.06, cz, R * 1.045, R * 1.045, Math.min(0.68, drumH * 0.22), 8, C.ablaq, M.ABLAQ, 200, 225, false, false);
-  const fH = Math.min(0.62, drumH * 0.20);
-  mk.cyl(cx, yDrum1 - fH - 0.22, cz, R * 1.04, R * 1.04, fH, 8, C.faience, M.FAIENCE, 220, 238, false, false);
-  // Projecting drum cornice ring
-  mk.cyl(cx, yDrum1 - 0.22, cz, R * 1.09, R * 1.12, 0.28, 8, C.stoneTrim, M.STONE, 215, 248, true, true);
-
-  if (hi && withClerestory && drumH >= 2.2) {
-    // Place 8 arched clerestory screens/windows around the octagonal drum faces
-    const sideHalf = R * 1.02 * Math.tan(Math.PI / 8);
-    const apothem = R * 1.02 * Math.cos(Math.PI / 8);
-    for (let k = 0; k < 8; k++) {
-      const a = ((k + 0.5) / 8) * TAU;
-      const nx = Math.cos(a), nz = Math.sin(a);
-      // Tangent perpendicular to outward normal (nx, nz): (-nz, nx) -> check wall frame:
-      // wall(ax, az, bx, bz) has outward N = (-tz, tx). So we want (-tz, tx) = (nx, nz) => tx = nz, tz = -nx.
-      const tx = nz, tz = -nx;
-      const fx = cx + nx * apothem, fz = cz + nz * apothem;
-      const ax = fx - tx * sideHalf, az = fz - tz * sideHalf;
-      const bx = fx + tx * sideHalf, bz = fz + tz * sideHalf;
-      const L = mk.wall(ax, az, bx, bz, 0);
-      const ww = Math.min(L * 0.56, 1.55);
-      const u0 = (L - ww) * 0.5, u1 = (L + ww) * 0.5;
-      const wy0 = yDrum0 + drumH * 0.22, wy1 = yDrum1 - fH - 0.34;
-      if (wy1 > wy0 + 0.7) {
-        addPointedWindow(mk, u0, u1, wy0, wy1, 0.0, 0.18, {
-          matFill: M.SCREEN,
-          colFill: C.screen,
-          frameW: 0.15,
-          withMashrabiya: false,
-          withScreenTop: false,
-          withSill: false,
-          halfSegs: 2,
-          aoBase: 215,
-        });
-      }
-    }
-    mk.resetFrame();
-  }
-
-  // 3. Pointed Neo-Islamic ribbed dome shell
-  const yDome0 = yDrum1 + 0.04;
-  const rDome = R * 0.96;
-  const steps = hi ? 7 : 5;
-  const segs = hi ? ribCount * 2 : 12;
-  const prof = [];
-  for (let j = 0; j <= steps; j++) {
-    const t = j / steps; // 0 bottom .. 1 apex
-    // Classic Mamluk pointed profile: slightly bulbous vertical spring, tapering to an ogival point
-    const r = t >= 1 ? 0.01 : rDome * Math.pow(Math.cos(t * Math.PI * 0.5), 0.78) * (1 + 0.05 * Math.sin(t * Math.PI));
-    const y = yDome0 + domeH * Math.pow(Math.sin(t * Math.PI * 0.5), 0.92);
-    const ao = lerp(195, 255, t);
-    prof.push([r, y, ao]);
-  }
-  mk.lathe(cx, cz, prof, segs, C.dome, M.STONE, hi ? ribAmp : 0, hi ? ribCount : 0);
-
-  // 4. Gilded brass crescent finial
-  addFinial(mk, cx, yDome0 + domeH, cz, finialScale, hi);
-}
-
-// Corner rooftop domed kiosk pavilion
-function addCornerKiosk(mk, cx, yBase, cz, R, hi = true) {
-  mk.resetFrame();
-  const baseH = hi ? 2.6 : 2.3;
-  const domeH = R * 1.15;
-  // Square/octagonal stone plinth
-  mk.cyl(cx, yBase - 0.1, cz, R * 1.08, R * 1.05, 0.55, 8, C.stone, M.STONE, 165, 215, true, false);
-  if (hi) {
-    // Recessed screen core with 4 marble corner shafts
-    mk.cyl(cx, yBase + 0.45, cz, R * 0.72, R * 0.72, baseH - 0.45, 8, C.screen, M.SCREEN, 140, 195, false, false);
-    for (let k = 0; k < 4; k++) {
-      const a = (k * 0.5 + 0.25) * Math.PI;
-      const sx = cx + Math.cos(a) * R * 0.90;
-      const sz = cz + Math.sin(a) * R * 0.90;
-      mk.cyl(sx, yBase + 0.45, sz, 0.20, 0.18, baseH - 0.45, 6, C.marble, M.MARBLE, 190, 230, false, false);
-    }
-  } else {
-    mk.cyl(cx, yBase + 0.45, cz, R * 0.92, R * 0.92, baseH - 0.45, 8, C.stone, M.STONE, 180, 220, false, false);
-  }
-  // Turquoise collar + cornice
-  mk.cyl(cx, yBase + baseH - 0.36, cz, R * 0.98, R * 0.98, 0.32, 8, C.faience, M.FAIENCE, 215, 235, false, false);
-  mk.cyl(cx, yBase + baseH - 0.06, cz, R * 1.08, R * 1.10, 0.24, 8, C.stoneTrim, M.STONE, 215, 245, true, true);
-
-  // Scalloped/ribbed pointed cap dome
-  const yD0 = yBase + baseH + 0.16;
-  const steps = hi ? 6 : 4;
-  const prof = [];
-  for (let j = 0; j <= steps; j++) {
-    const t = j / steps;
-    const r = t >= 1 ? 0.01 : R * 0.94 * Math.pow(Math.cos(t * Math.PI * 0.5), 0.76);
-    const y = yD0 + domeH * Math.pow(Math.sin(t * Math.PI * 0.5), 0.90);
-    prof.push([r, y, lerp(200, 255, t)]);
-  }
-  mk.lathe(cx, cz, prof, hi ? 16 : 8, C.dome, M.STONE, hi ? 0.045 : 0, hi ? 8 : 0);
-  addFinial(mk, cx, yD0 + domeH, cz, 0.68, hi);
-}
-
-// Monumental projecting Neo-Islamic entrance portal (pishtaq) in current wall-local frame
-function addPortal(mk, uCenter, H, opts, hi, plaquesOut, buildingMeta) {
-  const {
-    width = 8.4,
-    proj = 0.78,
-    crownExtra = 2.4,
-    archH = 8.4,
-    plaqueAr = '',
-    plaqueEn = '',
-    primary = true,
-  } = opts;
-
-  const u0 = uCenter - width * 0.5;
-  const u1 = uCenter + width * 0.5;
-  const yTop = H + crownExtra;
-  const recess = primary ? 1.35 : 0.95;
-
-  // Main projecting portal mass (left pier, right pier, upper spandrel wall)
-  const pierW = width * 0.23;
-  const archU0 = u0 + pierW;
-  const archU1 = u1 - pierW;
-  const ySpring = archH * 0.64;
-
-  // Ground skirt down to -0.6m so it never floats on uneven terrain
-  mk.box(u0 - 0.12, -0.6, -0.1, u1 + 0.12, 0.22, proj + 0.36, C.paving, M.PAVING, 110, 185, 'b');
-
-  // Left & right massive piers (bottom to crown)
-  mk.box(u0, 0.0, -0.2, archU0, yTop, proj, C.stone, M.STONE, 125, 232, 'kb');
-  mk.box(archU1, 0.0, -0.2, u1, yTop, proj, C.stone, M.STONE, 125, 232, 'kb');
-
-  // Upper portal block above arch apex
-  mk.box(archU0, archH, -0.2, archU1, yTop, proj, C.stone, M.STONE, 185, 238, 'kb');
-
-  if (!hi) {
-    // Clean FAR representation of recessed portal + faience band + upper glazed window quads
-    mk.quad([archU0, 0.22, -0.15], [archU1, 0.22, -0.15], [archU1, archH, -0.15], [archU0, archH, -0.15], C.wood, M.WOOD, 110, 110, 145, 145);
-    mk.box(u0 - 0.16, yTop - 0.55, -0.2, u1 + 0.16, yTop, proj + 0.24, C.stoneTrim, M.STONE, 200, 245, 'k');
-    mk.box(u0 + 0.2, archH + 0.5, proj, u1 - 0.2, archH + 1.35, proj + 0.06, C.faience, M.FAIENCE, 210, 230, 'k');
-    const yF0 = archH + 2.0, yF1 = H - 1.5;
-    if (yF1 > yF0 + 2.0) {
-      const nSt = yF1 - yF0 > 6.5 ? 2 : 1;
-      const sh = (yF1 - yF0) / nSt;
-      const nA = primary ? 3 : 2;
-      const span = width - pierW * 1.2;
-      const aw = (span - 0.35 * (nA + 1)) / nA;
-      const sU = uCenter - span * 0.5 + 0.35;
-      for (let s = 0; s < nSt; s++) {
-        const wy0 = yF0 + s * sh + 0.35, wy1 = yF0 + (s + 1) * sh - 0.40;
-        for (let k = 0; k < nA; k++) {
-          const wu0 = sU + k * (aw + 0.35);
-          mk.quad([wu0, wy0, proj + 0.04], [wu0 + aw, wy0, proj + 0.04], [wu0 + aw, wy1, proj + 0.04], [wu0, wy1, proj + 0.04], C.glass, M.GLASS, 145, 145, 175, 175);
-        }
-      }
-    }
-    return;
-  }
-
-  // Deep recessed vestibule walls + ceiling + carved wooden double doors + arched fanlight
-  const dBack = proj - recess;
-  // Vestibule side walls & ceiling
-  mk.quad([archU0, 0.22, dBack], [archU0, 0.22, proj], [archU0, ySpring, proj], [archU0, ySpring, dBack], C.vein, M.VEIN, 95, 165, 185, 105);
-  mk.quad([archU1, 0.22, proj], [archU1, 0.22, dBack], [archU1, ySpring, dBack], [archU1, ySpring, proj], C.vein, M.VEIN, 165, 95, 105, 185);
-  // Back wall: tall carved wooden double doors + glazed arched fanlight above
-  const doorH = Math.min(4.6, ySpring - 0.25);
-  mk.quad([archU0, 0.22, dBack], [archU1, 0.22, dBack], [archU1, doorH, dBack], [archU0, doorH, dBack], C.wood, M.WOOD, 90, 90, 130, 130);
-  // Door center seam + brass handles
-  mk.box(uCenter - 0.06, 0.22, dBack, uCenter + 0.06, doorH, dBack + 0.08, C.stoneDark, M.STONE, 95, 130, 'k');
-  mk.box(archU0, doorH, dBack, archU1, doorH + 0.22, dBack + 0.14, C.stoneTrim, M.STONE, 120, 160, 'k');
-  // Arched fanlight above doors
-  mk.quad([archU0, doorH + 0.22, dBack], [archU1, doorH + 0.22, dBack], [archU1, archH, dBack], [archU0, archH, dBack], C.screen, M.SCREEN, 135, 135, 165, 165);
-
-  // Monumental pointed arch spandrel & ablaq voussoirs
-  const arch = pointedArchPoints(archU0, archU1, ySpring, archH, 5);
-  for (let i = 0; i < arch.length - 1; i++) {
-    const a = arch[i], b = arch[i + 1];
-    const cu = i < 5 ? archU0 : archU1;
-    // Ablaq spandrel fill
-    mk.tri([a[0], a[1], proj], [b[0], b[1], proj], [cu, archH, proj], C.ablaq, M.ABLAQ, 195, 195, 215);
-    // Deep arch intrados soffit
-    mk.quad([a[0], a[1], dBack], [b[0], b[1], dBack], [b[0], b[1], proj], [a[0], a[1], proj], C.ablaq, M.ABLAQ, 85, 85, 155, 155);
-  }
-
-  // Paired marble columns framing the portal arch!
-  const colY0 = 0.22, colY1 = ySpring + 0.15;
-  addColumn(mk, archU0 - 0.18, colY0, colY1, proj + 0.08, 0.21, true, M.MARBLE, C.marble);
-  addColumn(mk, archU1 + 0.18, colY0, colY1, proj + 0.08, 0.21, true, M.MARBLE, C.marble);
-  if (primary) {
-    addColumn(mk, u0 + 0.36, colY0, colY1, proj + 0.06, 0.22, true, M.VEIN, C.vein);
-    addColumn(mk, u1 - 0.36, colY0, colY1, proj + 0.06, 0.22, true, M.VEIN, C.vein);
-  }
-
-  // Ablaq horizontal frame band + Turquoise glazed faience frieze above arch
-  mk.box(u0 - 0.08, archH - 0.12, proj - 0.05, u1 + 0.08, archH + 0.42, proj + 0.14, C.ablaq, M.ABLAQ, 190, 225, 'k');
-  const yPlaque0 = archH + 0.48;
-  const yPlaque1 = archH + 1.78;
-  // Turquoise faience surround behind & beside the plaque
-  mk.box(u0 + 0.25, yPlaque0, proj - 0.02, u1 - 0.25, yPlaque1, proj + 0.07, C.faience, M.FAIENCE, 205, 232, 'k');
-  // Moulded cornice above plaque frieze
-  mk.box(u0 - 0.10, yPlaque1, proj - 0.02, u1 + 0.10, yPlaque1 + 0.26, proj + 0.18, C.stoneTrim, M.STONE, 195, 240, 'k');
-
-  // Record exact plaque placement for lightweight CanvasTexture mesh (near LOD only)
-  if (primary && plaqueAr && plaquesOut) {
-    const pW = Math.min(width * 0.56, 4.6);
-    const pH = 1.15;
-    const pPos = mk.toLocal(uCenter, (yPlaque0 + yPlaque1) * 0.5, proj + 0.11);
-    const pNor = mk.dirToLocal(0, 0, 1);
-    plaquesOut.push({
-      pos: pPos,
-      normal: pNor,
-      width: pW,
-      height: pH,
-      ar: plaqueAr,
-      en: plaqueEn,
-      building: buildingMeta.name,
-    });
-  }
-
-  // Upper portal stories: triple pointed-arch Islamic screen gallery (m=31 + m=4)
-  const yGal0 = yPlaque1 + 0.65;
-  const yGal1 = H - 1.45;
-  if (yGal1 > yGal0 + 2.4) {
-    const nStories = yGal1 - yGal0 > 6.5 ? 2 : 1;
-    const stH = (yGal1 - yGal0) / nStories;
-    for (let s = 0; s < nStories; s++) {
-      const sy0 = yGal0 + s * stH + 0.28;
-      const sy1 = yGal0 + (s + 1) * stH - 0.35;
-      const nA = primary ? 3 : 2;
-      const span = width - pierW * 1.1;
-      const gap = 0.28;
-      const aw = (span - gap * (nA + 1)) / nA;
-      const startU = uCenter - span * 0.5 + gap;
-      for (let k = 0; k < nA; k++) {
-        const wu0 = startU + k * (aw + gap);
-        const isCenterScreen = primary && k === 1;
-        addPointedWindow(mk, wu0, wu0 + aw, sy0, sy1, proj, 0.22, {
-          matFill: isCenterScreen ? M.SCREEN : M.GLASS,
-          colFill: isCenterScreen ? C.screen : C.glass,
-          frameW: 0.12,
-          withMashrabiya: !isCenterScreen,
-          withScreenTop: !isCenterScreen,
-          halfSegs: 2,
-          aoBase: 215,
-        });
-      }
-      if (s < nStories - 1) {
-        mk.box(u0 - 0.06, yGal0 + (s + 1) * stH - 0.18, proj - 0.02, u1 + 0.06, yGal0 + (s + 1) * stH + 0.12, proj + 0.14, C.ablaq, M.ABLAQ, 195, 230, 'k');
-      }
-    }
-  }
-
-  // Crowning turquoise frieze + projecting stone cornice + stepped merlons + brass accent finial
-  mk.box(u0 + 0.15, yTop - 1.25, proj - 0.02, u1 - 0.15, yTop - 0.65, proj + 0.08, C.faience, M.FAIENCE, 215, 240, 'k');
-  mk.box(u0 - 0.22, yTop - 0.62, -0.2, u1 + 0.22, yTop, proj + 0.32, C.stoneTrim, M.STONE, 200, 248, 'k');
-  const mCount = primary ? 5 : 3;
-  for (let k = 0; k < mCount; k++) {
-    const mu = lerp(u0 + 0.65, u1 - 0.65, mCount > 1 ? k / (mCount - 1) : 0.5);
-    addMerlon(mk, mu, yTop, proj + 0.24, proj - 0.12, 0.88, 0.95);
-  }
-  if (primary) {
-    const fPos = mk.toLocal(uCenter, yTop + 0.92, proj * 0.5);
-    mk.resetFrame();
-    addFinial(mk, fPos[0], fPos[1], fPos[2], 0.58, true);
-  }
-}
-
-// ---- Roof slab + perimeter parapet wall shared by both buildings
-
-function addRoofAndParapet(mk, meta, H, parapetH, hi, merlonEdges = null) {
-  mk.resetFrame();
-  const ptsMap = meta.localMap;
-  const ptsSc = meta.localScene;
-  const n = ptsSc.length;
-
-  // 1. Triangulate CCW polygon in (x, y_map) -> lift to scene (x, H, -y_map) with upward normal (0,1,0)
-  // (B-A) x (C-A) for CCW (x,y_map) mapped to (x, H, -y_map) already points +Y!
-  const tris = triangulateCCW(ptsMap);
-  const oRoof = mk.p.length / 3;
-  for (let i = 0; i < n; i++) {
-    mk.v(ptsSc[i][0], H, ptsSc[i][1], 0, 1, 0, C.paving, M.PAVING, 225);
-  }
-  for (const [a, b, c] of tris) {
-    mk.i.push(oRoof + a, oRoof + b, oRoof + c);
-  }
-
-  // 2. Perimeter parapet wall (outer face, inner face, flat coping top) + stepped merlons on near LOD
-  const thick = 0.58;
-  const innerMap = insetRing(ptsMap, thick);
-  const innerSc = innerMap.map(([x, y]) => [x, -y]);
-  const yP = H + parapetH;
-
-  for (let i = 0; i < n; i++) {
-    const j = (i + 1) % n;
-    const a = ptsSc[i], b = ptsSc[j];
-    const ia = innerSc[i], ib = innerSc[j];
-    // Outer parapet face
-    mk.quad([a[0], H, a[1]], [b[0], H, b[1]], [b[0], yP, b[1]], [a[0], yP, a[1]], C.stoneTrim, M.STONE, 212, 212, 240, 240);
-    // Inner parapet face
-    mk.quad([ib[0], H, ib[1]], [ia[0], H, ia[1]], [ia[0], yP, ia[1]], [ib[0], yP, ib[1]], C.stone, M.STONE, 175, 175, 220, 220);
-    // Top coping
-    mk.quad([a[0], yP, a[1]], [b[0], yP, b[1]], [ib[0], yP, ib[1]], [ia[0], yP, ia[1]], C.stoneTrim, M.STONE, 242, 242, 240, 240);
-
-    // Crowning stepped Mamluk merlons on near LOD
-    if (hi && (!merlonEdges || merlonEdges.has(i))) {
-      const L = mk.wall(a[0], a[1], b[0], b[1], 0);
-      if (L >= 4.0) {
-        const count = Math.max(2, Math.floor((L - 1.2) / 2.55));
-        const step = (L - 1.4) / count;
-        for (let k = 0; k < count; k++) {
-          const u = 0.7 + (k + 0.5) * step;
-          addMerlon(mk, u, yP, 0.04, -0.34, 0.88, 0.84);
-        }
-      }
-      mk.resetFrame();
-    }
-  }
-}
-
-// ---- Wall bay facade builder (shared for both buildings, parameterized per edge)
-
-function addFacadeEdge(mk, a, b, H, cfg, hi) {
-  const L = mk.wall(a[0], a[1], b[0], b[1], 0);
-  const {
-    groundH = 5.2,
-    stories = 3,
-    colonnade = false,
-    portalCenter = -1,
-    portalWidth = 0,
-    faienceY0 = H - 1.4,
-    faienceY1 = H - 0.75,
-    lanternSpacing = 0,
-    bayTarget = 3.8,
-  } = cfg;
-
-  const pL = portalCenter >= 0 ? portalCenter - portalWidth * 0.5 - 0.15 : -1e9;
-  const pR = portalCenter >= 0 ? portalCenter + portalWidth * 0.5 + 0.15 : -1e9;
-
-  // Ground skirt (-0.6m..0) to guarantee zero floating gap on any ground height variation
-  mk.quad([0, -0.6, 0], [L, -0.6, 0], [L, 0.0, 0], [0, 0.0, 0], C.stoneDark, M.STONE, 95, 95, 115, 115);
-
-  if (!hi) {
-    // FAR LOD: clean massing with rusticated ground, ablaq stringcourse, main shaft, faience strip, cornice,
-    // plus lightweight m=4 glazed window quads (2 tris each) so distant day & night views stay articulated.
-    mk.quad([0, 0, 0], [L, 0, 0], [L, groundH, 0], [0, groundH, 0], C.stoneDark, M.STONE, 115, 115, 185, 185);
-    mk.quad([0, groundH, 0.06], [L, groundH, 0.06], [L, groundH + 0.7, 0.06], [0, groundH + 0.7, 0.06], C.ablaq, M.ABLAQ, 195, 195, 210, 210);
-    mk.quad([0, groundH + 0.7, 0], [L, groundH + 0.7, 0], [L, faienceY0, 0], [0, faienceY0, 0], C.stone, M.STONE, 195, 195, 228, 228);
-    mk.quad([0, faienceY0, 0.04], [L, faienceY0, 0.04], [L, faienceY1, 0.04], [0, faienceY1, 0.04], C.faience, M.FAIENCE, 215, 215, 232, 232);
-    mk.quad([0, faienceY1, 0], [L, faienceY1, 0], [L, H, 0], [0, H, 0], C.stoneTrim, M.STONE, 225, 225, 240, 240);
-    // Projecting top cornice
-    mk.box(-0.04, H - 0.52, -0.02, L + 0.04, H, 0.32, C.stoneTrim, M.STONE, 195, 242, 'k');
-    // Lightweight m=4 glazed window quads (2 tris/window) across ground + upper stories
-    if (L >= 4.2) {
-      const margin = 0.75;
-      const nBays = Math.max(1, Math.round((L - 1.4) / bayTarget));
-      const bw = (L - margin * 2) / nBays;
-      const yUp0 = groundH + 0.7;
-      const stH = (faienceY0 - yUp0 - 0.35) / stories;
-      for (let k = 0; k < nBays; k++) {
-        const bu0 = margin + k * bw, bu1 = bu0 + bw, bm = (bu0 + bu1) * 0.5;
-        if (bu1 > pL && bu0 < pR) continue;
-        // Ground opening / colonnade arch dark bay
-        const gw = clamp(bw * (colonnade ? 0.62 : 0.46), 1.15, colonnade ? 2.8 : 2.0);
-        const gy0 = colonnade ? 0.25 : 1.35, gy1 = groundH - 0.65;
-        mk.quad([bm - gw * 0.5, gy0, 0.04], [bm + gw * 0.5, gy0, 0.04], [bm + gw * 0.5, gy1, 0.04], [bm - gw * 0.5, gy1, 0.04], C.glass, M.GLASS, 110, 110, 145, 145);
-        // Upper story windows
-        const ww = clamp(bw * 0.46, 1.1, 1.95);
-        for (let s = 0; s < stories; s++) {
-          const wy0 = yUp0 + s * stH + (s === 1 ? 0.62 : 0.48);
-          const wy1 = yUp0 + (s + 1) * stH - 0.36;
-          if (wy1 - wy0 < 1.2) continue;
-          mk.quad([bm - ww * 0.5, wy0, 0.04], [bm + ww * 0.5, wy0, 0.04], [bm + ww * 0.5, wy1, 0.04], [bm - ww * 0.5, wy1, 0.04], C.glass, M.GLASS, 145, 145, 175, 175);
-        }
-      }
-    }
+function wall(mk, a, b, y0, y1, ops, col, mat, hi, back = 0.6) {
+  const L = onWall(mk, a, b), ao = (y) => clamp(178 + (y / Math.max(8, y1)) * 62, 178, 240);
+  if (!hi || !ops.length) {
+    mk.quad([0, y0, 0], [L, y0, 0], [L, y1, 0], [0, y1, 0], col, mat, ao(y0), ao(y0), ao(y1), ao(y1));
+    for (const o of ops) if (o.p !== 'o') pane(mk, o, 0.1, 150);
     return L;
   }
-
-  // NEAR LOD: Full architectural articulation!
-  // 1. Main wall plane (recessed behind colonnade on ground story if colonnade=true)
-  if (!colonnade) {
-    // Rusticated plinth + ground wall
-    mk.box(0, 0, -0.02, L, 0.95, 0.14, C.stoneDark, M.STONE, 105, 180, 'kb');
-    mk.quad([0, 0.95, 0], [L, 0.95, 0], [L, groundH, 0], [0, groundH, 0], C.stoneDark, M.STONE, 165, 165, 195, 195);
-  } else {
-    // Deep recessed monumental arched colonnade along street frontage (recessed INWARD by 2.1m — zero street intrusion!)
-    const colD = -2.1;
-    // Recessed arcade back wall + floor + dark shadowed ceiling
-    mk.quad([0, 0, colD], [L, 0, colD], [L, groundH, colD], [0, groundH, colD], C.plaster, M.PLASTER, 95, 95, 130, 130);
-    mk.quad([0, 0.06, 0.08], [L, 0.06, 0.08], [L, 0.06, colD], [0, 0.06, colD], C.paving, M.PAVING, 155, 155, 105, 105);
-    mk.quad([0, groundH - 0.15, colD], [L, groundH - 0.15, colD], [L, groundH - 0.15, 0], [0, groundH - 0.15, 0], C.stoneDark, M.STONE, 80, 80, 115, 115);
-    // End piers closing the colonnade cleanly at u=0 and u=L
-    mk.box(0, 0, colD, 1.35, groundH, 0.06, C.stone, M.STONE, 115, 195, 'b');
-    mk.box(L - 1.35, 0, colD, L, groundH, 0.06, C.stone, M.STONE, 115, 195, 'b');
-
-    // Split colonnade into left & right segments around the central portal
-    const segs = portalCenter >= 0
-      ? [[1.35, Math.max(1.35, pL - 0.2)], [Math.min(L - 1.35, pR + 0.2), L - 1.35]]
-      : [[1.35, L - 1.35]];
-    const ySpring = groundH * 0.62;
-    const yApex = groundH - 0.42;
-
-    for (const [s0, s1] of segs) {
-      const span = s1 - s0;
-      if (span < 3.0) continue;
-      const nBays = Math.max(1, Math.round(span / 4.35));
-      const bw = span / nBays;
-      for (let k = 0; k < nBays; k++) {
-        const bu0 = s0 + k * bw;
-        const bu1 = bu0 + bw;
-        const bm = (bu0 + bu1) * 0.5;
-        const pier = 0.44;
-        const au0 = bu0 + pier, au1 = bu1 - pier;
-
-        // Pier between bays (paired marble column in front of stone pilaster core)
-        if (k > 0) {
-          mk.box(bu0 - pier * 0.6, 0, -0.42, bu0 + pier * 0.6, ySpring, 0.04, C.stone, M.STONE, 125, 195, 'b');
-          addColumn(mk, bu0 - 0.20, 0.06, ySpring, 0.02, 0.16, true, M.MARBLE, C.marble);
-          addColumn(mk, bu0 + 0.20, 0.06, ySpring, 0.02, 0.16, true, M.MARBLE, C.marble);
-        } else {
-          addColumn(mk, bu0 + 0.20, 0.06, ySpring, 0.02, 0.16, true, M.MARBLE, C.marble);
-        }
-        if (k === nBays - 1) {
-          addColumn(mk, bu1 - 0.20, 0.06, ySpring, 0.02, 0.16, true, M.MARBLE, C.marble);
-        }
-
-        // Pointed colonnade arch spandrel (front & inner face + intrados soffit)
-        const arch = pointedArchPoints(au0, au1, ySpring, yApex, 3);
-        const dArchIn = -0.45;
-        for (let i = 0; i < arch.length - 1; i++) {
-          const pa = arch[i], pb = arch[i + 1];
-          const cu = i < 3 ? bu0 : bu1;
-          mk.tri([pa[0], pa[1], 0.04], [pb[0], pb[1], 0.04], [cu, groundH, 0.04], C.stone, M.STONE, 195, 195, 215);
-          mk.tri([pb[0], pb[1], dArchIn], [pa[0], pa[1], dArchIn], [cu, groundH, dArchIn], C.stoneDark, M.STONE, 110, 110, 130);
-          mk.quad([pa[0], pa[1], dArchIn], [pb[0], pb[1], dArchIn], [pb[0], pb[1], 0.04], [pa[0], pa[1], 0.04], C.ablaq, M.ABLAQ, 95, 95, 165, 165);
-        }
-        // Spandrel strip above apex
-        mk.quad([bu0, yApex, 0.04], [bu1, yApex, 0.04], [bu1, groundH, 0.04], [bu0, groundH, 0.04], C.stone, M.STONE, 205, 205, 220, 220);
-
-        // Recessed glazed doorway / arcade window on back wall
-        const dw = Math.min(2.1, (au1 - au0) * 0.64);
-        mk.quad([bm - dw * 0.5, 0.10, colD + 0.04], [bm + dw * 0.5, 0.10, colD + 0.04], [bm + dw * 0.5, ySpring + 0.2, colD + 0.04], [bm - dw * 0.5, ySpring + 0.2, colD + 0.04], C.glass, M.GLASS, 95, 95, 120, 120);
-        mk.box(bm - dw * 0.5 - 0.06, ySpring - 0.45, colD + 0.02, bm + dw * 0.5 + 0.06, ySpring + 0.25, colD + 0.10, C.wood, M.WOOD, 105, 130, 'k');
-
-        // Hanging warm glowing arcade lantern every alternate bay (at y=3.75m <= 9m -> light.js!)
-        if (k % 2 === 0) {
-          addLantern(mk, bm, 3.75, -0.95, false);
-        }
-      }
+  // a dark sheet behind the wall, so no light shows through the joints between its pieces
+  mk.quad([0.05, y0, -back], [L - 0.05, y0, -back], [L - 0.05, y1 - 0.05, -back], [0.05, y1 - 0.05, -back], C.dark, M.PLASTER, 90);
+  const us = [...new Set([0, L, ...ops.flatMap((o) => [o.u0, o.u1])])].sort((p, q) => p - q);
+  for (let i = 0; i + 1 < us.length; i++) {
+    const ua = us[i], ub = us[i + 1];
+    if (ub - ua < 1e-4) continue;
+    const m = (ua + ub) / 2;
+    let y = y0;
+    for (const o of ops.filter((q) => q.u0 < m && q.u1 > m).sort((p, q) => p.y0 - q.y0)) {
+      if (o.y0 > y + 1e-4) mk.quad([ua, y, 0], [ub, y, 0], [ub, o.y0, 0], [ua, o.y0, 0], col, mat, ao(y), ao(y), ao(o.y0), ao(o.y0));
+      y = Math.max(y, o.y1);
     }
+    if (y1 > y + 1e-4) mk.quad([ua, y, 0], [ub, y, 0], [ub, y1, 0], [ua, y1, 0], col, mat, ao(y), ao(y), ao(y1), ao(y1));
   }
-
-  // 2. Continuous Mamluk ablaq stringcourse above ground story
-  mk.box(-0.02, groundH - 0.10, -0.02, L + 0.02, groundH + 0.68, 0.16, C.ablaq, M.ABLAQ, 185, 220, 'k');
-
-  // 3. Upper wall shaft + turquoise faience frieze + crowning overhanging stone cornice
-  const yUp0 = groundH + 0.68;
-  mk.quad([0, yUp0, 0], [L, yUp0, 0], [L, faienceY0, 0], [0, faienceY0, 0], C.stone, M.STONE, 195, 195, 232, 232);
-  mk.box(-0.02, faienceY0, -0.01, L + 0.02, faienceY1, 0.06, C.faience, M.FAIENCE, 215, 235, 'k');
-  mk.quad([0, faienceY1, 0], [L, faienceY1, 0], [L, H, 0], [0, H, 0], C.stoneTrim, M.STONE, 220, 220, 240, 240);
-  // Stepped classical/Mamluk cornice
-  mk.box(-0.04, H - 0.66, -0.02, L + 0.04, H - 0.34, 0.20, C.stoneTrim, M.STONE, 185, 228, 'k');
-  mk.box(-0.06, H - 0.34, -0.02, L + 0.06, H, 0.36, C.stoneTrim, M.STONE, 200, 246, 'k');
-
-  // 4. Rhythmic facade bays across ground (if not colonnade) + upper stories
-  if (L >= 4.2) {
-    const nBays = Math.max(1, Math.round((L - 1.4) / bayTarget));
-    const margin = 0.75;
-    const bw = (L - margin * 2) / nBays;
-    const upperSpan = faienceY0 - yUp0 - 0.35;
-    const stH = upperSpan / stories;
-
-    // Inter-story ablaq/stone belt molding
-    for (let s = 1; s < stories; s++) {
-      const ym = yUp0 + s * stH;
-      const isAblaq = s === 1;
-      mk.box(0, ym - 0.14, -0.01, L, ym + (isAblaq ? 0.34 : 0.14), 0.12, isAblaq ? C.ablaq : C.stoneTrim, isAblaq ? M.ABLAQ : M.STONE, 195, 228, 'k');
+  for (const o of ops) {
+    const d = o.d ?? 0.28;
+    let line = [[o.u0, o.y0], [o.u0, o.y1], [o.u1, o.y1], [o.u1, o.y0]];
+    if (o.a) {
+      const p = archPts(o.u0, o.u1, o.s, o.y1, o.a === 2, o.n || (o.u1 - o.u0 > 2 ? 7 : 4)), n = p.length, h = n >> 1;
+      for (let k = 0; k < h; k++) mk.tri([o.u0, o.y1, 0], [p[k][0], p[k][1], 0], [p[k + 1][0], p[k + 1][1], 0], col, mat, ao(o.y1));
+      for (let k = h; k < n - 1; k++) mk.tri([o.u1, o.y1, 0], [p[k][0], p[k][1], 0], [p[k + 1][0], p[k + 1][1], 0], col, mat, ao(o.y1));
+      line = [[o.u0, o.y0], ...p, [o.u1, o.y0]];
     }
-
-    for (let k = 0; k < nBays; k++) {
-      const bu0 = margin + k * bw;
-      const bu1 = bu0 + bw;
-      const bm = (bu0 + bu1) * 0.5;
-
-      // Skip bays covered by a projecting portal
-      if (bu1 > pL && bu0 < pR) continue;
-
-      // Vertical stone pilaster on bay edge
-      if (k > 0 && !(bu0 > pL && bu0 < pR)) {
-        mk.box(bu0 - 0.18, yUp0, -0.01, bu0 + 0.18, faienceY0, 0.16, C.stoneTrim, M.STONE, 190, 232, 'k');
-      }
-
-      // Ground story arched window (when not an open colonnade)
-      if (!colonnade) {
-        const ww = clamp(bw * 0.48, 1.15, 2.05);
-        addPointedWindow(mk, bm - ww * 0.5, bm + ww * 0.5, 1.38, groundH - 0.65, 0.0, 0.22, {
-          matFill: M.GLASS,
-          colFill: C.glass,
-          frameW: 0.18,
-          withMashrabiya: true,
-          withScreenTop: true,
-          withSill: true,
-          halfSegs: 2,
-          aoBase: 195,
-        });
-      }
-
-      // Upper stories: pointed-arch windows with mashrabiya & alternating Islamic stone screens
-      for (let s = 0; s < stories; s++) {
-        const wy0 = yUp0 + s * stH + (s === 1 ? 0.62 : 0.48);
-        const wy1 = yUp0 + (s + 1) * stH - 0.36;
-        if (wy1 - wy0 < 1.3) continue;
-        const ww = clamp(bw * 0.46, 1.1, 1.95);
-        const isTop = s === stories - 1;
-        addPointedWindow(mk, bm - ww * 0.5, bm + ww * 0.5, wy0, wy1, 0.0, 0.20, {
-          matFill: isTop && k % 2 === 1 ? M.SCREEN : M.GLASS,
-          colFill: isTop && k % 2 === 1 ? C.screen : C.glass,
-          frameW: 0.16,
-          withMashrabiya: !(isTop && k % 2 === 1),
-          withScreenTop: isTop && k % 2 === 0,
-          withSill: true,
-          halfSegs: 2,
-          aoBase: 215,
-        });
-      }
+    if (o.p !== 'o') line.push(line[0]);
+    for (let k = 0; k + 1 < line.length; k++) {
+      const p = line[k], q = line[k + 1];
+      if (Math.hypot(p[0] - q[0], p[1] - q[1]) < 1e-3) continue;
+      mk.quad([p[0], p[1], 0], [p[0], p[1], -d], [q[0], q[1], -d], [q[0], q[1], 0], col, mat, 200, 130, 130, 200);
     }
+    pane(mk, o, -d, 170);
   }
-
-  // 5. Exterior wall-mounted warm Cairo lanterns (m=14 at y=4.1m <= 9m -> picked up by light.js!)
-  if (lanternSpacing > 0 && !colonnade) {
-    const count = Math.max(1, Math.floor((L - 3.0) / lanternSpacing));
-    for (let k = 0; k < count; k++) {
-      const lu = lerp(2.2, L - 2.2, count > 1 ? k / (count - 1) : 0.5);
-      if (lu > pL - 0.4 && lu < pR + 0.4) continue;
-      addLantern(mk, lu, 4.1, 0.02, true);
-    }
-  }
-
   return L;
 }
 
-// ---- Building 1: Historic Al-Azhar University (BL[4572], 17-vertex footprint, H = 21.7m)
-
-function buildUniversity(meta, hi, plaquesOut) {
-  const mk = new Mk();
-  const pts = meta.localScene;
-  const ptsMap = meta.localMap;
-  const n = pts.length;
-  const H = meta.h;
-  const [x0, x1, y0, y1] = meta.bboxMap;
-
-  // Identify primary street/plaza edges dynamically by length & outward normal (robust even if vertex order shifts)
-  const edges = [];
-  for (let i = 0; i < n; i++) {
-    const a = pts[i], b = pts[(i + 1) % n];
-    const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
-    // Outward normal in scene (nx, nz) -> map (nx, -nz)
-    const nx = -dz / (L || 1), nz = dx / (L || 1);
-    edges.push({ i, a, b, L, nx, nz, nyMap: -nz });
+// a band running round a ring: rows of [offset, y]
+function band(mk, ring, rows, col, mat, skip) {
+  mk.resetFrame();
+  const n = ring.length;
+  for (let j = 0; j + 1 < rows.length; j++) {
+    const lo = grow(ring, rows[j][0]), up = grow(ring, rows[j + 1][0]), y0 = rows[j][1], y1 = rows[j + 1][1];
+    for (let i = 0; i < n; i++) {
+      if (skip && skip.has(i)) continue;
+      const k = (i + 1) % n;
+      mk.quad([lo[i][0], y0, -lo[i][1]], [lo[k][0], y0, -lo[k][1]], [up[k][0], y1, -up[k][1]], [up[i][0], y1, -up[i][1]], col, mat, 205, 205, 235, 235);
+    }
   }
-
-  // Main NW/North entrance portal: longest North-facing edge facing toward El-Azhar St (nyMap > 0.7, nx < 0 -> Edge 14, 23.2m)
-  let mainPortalIdx = edges.find((e) => e.L > 18 && e.nyMap > 0.7 && e.nx < 0)?.i ?? 14;
-  // Secondary West portal: longest West-facing edge toward Al-Azhar Mosque (nx < -0.7 -> Edge 16, 38.1m)
-  let westPortalIdx = edges.find((e) => e.L > 25 && e.nx < -0.7)?.i ?? 16;
-  // Grand NNE facade: longest North-East-facing edge (Edge 12, 36.1m)
-  let northEastIdx = edges.find((e) => e.L > 25 && e.nyMap > 0.7 && e.nx > 0)?.i ?? 12;
-
-  const merlonEdges = new Set(edges.filter((e) => e.L >= 10).map((e) => e.i));
-
-  // Build all 17 perimeter facades
-  for (const e of edges) {
-    const isMain = e.i === mainPortalIdx;
-    const isWest = e.i === westPortalIdx;
-    const isNE = e.i === northEastIdx;
-    const hasPortal = isMain || isWest;
-    const portalWidth = isMain ? 8.4 : isWest ? 7.2 : 0;
-
-    addFacadeEdge(mk, e.a, e.b, H, {
-      groundH: 5.2,
-      stories: 3,
-      colonnade: false,
-      portalCenter: hasPortal ? e.L * 0.5 : -1,
-      portalWidth,
-      faienceY0: H - 1.5,
-      faienceY1: H - 0.85,
-      lanternSpacing: isMain || isWest || isNE ? 9.5 : 0,
-      bayTarget: 4.95,
-    }, hi);
-
-    if (hasPortal) {
-      mk.wall(e.a[0], e.a[1], e.b[0], e.b[1], 0);
-      addPortal(mk, e.L * 0.5, H, {
-        width: portalWidth,
-        proj: isMain ? 0.80 : 0.66,
-        crownExtra: isMain ? 2.5 : 1.9,
-        archH: isMain ? 8.6 : 7.8,
-        plaqueAr: isMain ? 'جامعة الأزهر' : '',
-        plaqueEn: isMain ? 'AL-AZHAR UNIVERSITY' : '',
-        primary: isMain,
-      }, hi, plaquesOut, meta);
-      // Flanking portal lanterns at street height (y=4.2m <= 9m -> light.js)
-      if (hi) {
-        mk.wall(e.a[0], e.a[1], e.b[0], e.b[1], 0);
-        const halfP = portalWidth * 0.5 - 0.45;
-        addLantern(mk, e.L * 0.5 - halfP, 4.2, isMain ? 0.80 : 0.66, true);
-        addLantern(mk, e.L * 0.5 + halfP, 4.2, isMain ? 0.80 : 0.66, true);
+}
+// upright leaves or fluting carved on such a band
+function flutes(mk, ring, off, y0, y1, step, col, mat, skip, out = 0.09) {
+  const r = grow(ring, off), n = r.length;
+  for (let i = 0; i < n; i++) {
+    if (skip && skip.has(i)) continue;
+    const L = onWall(mk, r[i], r[(i + 1) % n]), c = Math.max(1, Math.round(L / step)), s = L / c;
+    for (let k = 0; k < c; k++) mk.box(k * s + s * 0.22, y0, -0.02, k * s + s * 0.78, y1, out, col, mat, 200, 240, 'kbt');
+  }
+  mk.resetFrame();
+}
+// pointed trefoil crest of the administration building
+function crest(mk, ring, off, y, h, step, col, mat, skip) {
+  const r = grow(ring, off), n = r.length, S = [[-0.2, 0], [0.2, 0], [0.13, 0.36], [0.33, 0.6], [0, 1], [-0.33, 0.6], [-0.13, 0.36]];
+  for (let i = 0; i < n; i++) {
+    if (skip && skip.has(i)) continue;
+    const L = onWall(mk, r[i], r[(i + 1) % n]), c = Math.max(1, Math.round(L / step)), s = L / c;
+    for (let k = 0; k < c; k++) {
+      const u = (k + 0.5) * s, P = (j, d) => [u + S[j][0] * step * 1.3, y + S[j][1] * h, d];
+      for (const [p, q, t] of [[0, 1, 2], [0, 2, 6], [6, 2, 5], [2, 3, 5], [5, 3, 4]]) {
+        mk.tri(P(p, 0.06), P(q, 0.06), P(t, 0.06), col, mat, 235);
+        mk.tri(P(q, -0.06), P(p, -0.06), P(t, -0.06), col, mat, 215);
       }
     }
-    mk.resetFrame();
   }
-
-  // Roof slab, parapet, and crowning stepped merlons
-  addRoofAndParapet(mk, meta, H, 1.0, hi, merlonEdges);
-
-  // Central monumental Neo-Islamic ribbed dome at max inscribed center (strictly inside polygon!)
-  const mainC = findInscribedCenter(ptsMap, x0, x1, y0, y1, 1.2);
-  const domeR = clamp(mainC.r * 0.52, 4.2, 5.8);
-  addNeoIslamicDome(mk, mainC.x, H, -mainC.y, domeR, hi, {
-    drumH: 3.9,
-    domeH: 6.4,
-    plinthH: 1.75,
-    ribCount: 12,
-    ribAmp: 0.048,
-    finialScale: 1.22,
-  });
-
-  // Two wing pavilion domes (strictly inside SW wing and East wing, verified by inscribed clearance!)
-  const westWing = findInscribedCenter(ptsMap, x0, mainC.x - 10, y0, y1, 1.2);
-  if (westWing.r >= 3.4) {
-    addCornerKiosk(mk, westWing.x, H, -westWing.y, clamp(westWing.r * 0.56, 2.2, 3.1), hi);
+  mk.resetFrame();
+}
+function lid(mk, ring, y, col, mat, down = false) {
+  mk.resetFrame();
+  const o = mk.p.length / 3;
+  for (const [x, z] of ring) mk.v(x, y, -z, 0, down ? -1 : 1, 0, col, mat, down ? 130 : 225);
+  for (const [a, b, c] of triangulateCCW(ring)) down ? mk.i.push(o + a, o + c, o + b) : mk.i.push(o + a, o + b, o + c);
+}
+// one block: walls with openings, a parapet with an inside face, and the roof
+function block(mk, ring, y0, y1, ops, col, mat, hi, o = {}) {
+  const n = ring.length;
+  for (let i = 0; i < n; i++) if (!o.skip || !o.skip.has(i)) wall(mk, ring[i], ring[(i + 1) % n], y0, y1, (ops && ops(i, lenOf(ring, i))) || [], col, mat, hi, o.back);
+  const para = o.para ?? 0.75, inn = grow(ring, -0.4), yr = y1 - para, off = o.lip || 0, out = off ? grow(ring, off) : ring;
+  mk.resetFrame();
+  for (let i = 0; i < n; i++) {
+    const k = (i + 1) % n;
+    mk.quad([out[i][0], y1, -out[i][1]], [out[k][0], y1, -out[k][1]], [inn[k][0], y1, -inn[k][1]], [inn[i][0], y1, -inn[i][1]], o.trim || col, mat, 240);
+    mk.quad([inn[k][0], yr, -inn[k][1]], [inn[i][0], yr, -inn[i][1]], [inn[i][0], y1, -inn[i][1]], [inn[k][0], y1, -inn[k][1]], col, mat, 165, 165, 215, 215);
   }
-  const eastWing = findInscribedCenter(ptsMap, mainC.x + 12, x1, y0, y1, 1.2);
-  if (eastWing.r >= 3.4) {
-    addCornerKiosk(mk, eastWing.x, H, -eastWing.y, clamp(eastWing.r * 0.56, 2.2, 3.1), hi);
-  }
+  lid(mk, inn, yr, C.paving, M.PAVING);
+}
+function lamp(mk, u, y, d) {
+  mk.box(u - 0.04, y + 0.55, d, u + 0.04, y + 0.62, d + 0.5, C.brass, M.BRASS);
+  mk.box(u - 0.17, y, d + 0.3, u + 0.17, y + 0.5, d + 0.64, C.lantern, M.LANTERN);
+  mk.box(u - 0.22, y + 0.5, d + 0.25, u + 0.22, y + 0.6, d + 0.69, C.brass, M.BRASS);
+}
+function acUnit(mk, u, y) {
+  mk.box(u - 0.42, y, 0.02, u + 0.42, y + 0.55, 0.36, C.cream, M.PLASTER, 200, 235, 'k');
+}
+const spread = (L, n, f) => Array.from({ length: n }, (_, k) => f(((k + 0.5) * L) / n, k)).flat();
 
-  // Subtle rooftop mechanical/courtyard clerestory penthouse on near LOD (strictly inside roof)
-  if (hi) {
-    mk.resetFrame();
-    const ph = findInscribedCenter(ptsMap, mainC.x - 6, mainC.x + 14, y0, mainC.y - 4, 1.5);
-    if (ph.r >= 3.2 && Math.hypot(ph.x - mainC.x, ph.y - mainC.y) > domeR + 2.4) {
-      mk.box(ph.x - 2.2, H, -ph.y - 1.6, ph.x + 2.2, H + 2.2, -ph.y + 1.6, C.stone, M.STONE, 175, 228, 'b');
-      mk.box(ph.x - 2.35, H + 2.1, -ph.y - 1.75, ph.x + 2.35, H + 2.38, -ph.y + 1.75, C.stoneTrim, M.STONE, 210, 245, '');
+// ---- the administration building (1936)
+
+function buildAdmin(g, hi, signs) {
+  const mk = new Mk(), R = g.parts[0].loc;
+  // corners by place: 0 south-west (the sharp one), 1 south-east, 2 north-east, 3 north, 4 north-west
+  let s = 0;
+  for (let i = 0; i < 5; i++) if (R[i][0] + R[i][1] * 0.35 < R[s][0] + R[s][1] * 0.35) s = i;
+  const [SW, SE, NE, N, NW] = [0, 1, 2, 3, 4].map((k) => R[(s + k) % 5]);
+  const go = (a, b, t) => { const l = Math.hypot(b[0] - a[0], b[1] - a[1]); return [a[0] + ((b[0] - a[0]) * t) / l, a[1] + ((b[1] - a[1]) * t) / l]; };
+  const p1 = go(SW, NW, 8.4), p2 = go(SW, SE, 8.4), w1 = go(SW, NW, 20.5), w2 = go(SW, SE, 20.5);
+  const stone = [C.ash, M.STONE], cornice = (ring, y, skip) => {
+    band(mk, ring, [[0, y - 1.15], [0.1, y - 1.05], [0.16, y - 0.35], [0.34, y - 0.2], [0.34, y]], C.ashTrim, M.STONE, skip);
+    if (hi) flutes(mk, ring, 0.14, y - 1.0, y - 0.38, 0.46, C.ash, M.STONE, skip, 0.12);
+    crest(mk, ring, hi ? 0.18 : 0.18, y, 0.85, hi ? 0.66 : 1.9, C.ashTrim, M.STONE, skip);
+  };
+  // main three-storey block: a bay every 3.5 m, square shutters below, paired arches in the middle, square shutters on top
+  const main = [w1, w2, SE, NE, N, NW], H = 14.6;
+  const bayOps = (i, L) => {
+    if (i === 0) return spread(L, 3, (u) => [{ u0: u - 0.9, u1: u + 0.9, y0: 11.4, y1: 13, p: 'w' }]);
+    if (i === 4) return [-1.55, 0, 1.55].map((k) => ({ u0: L / 2 + k - 0.6, u1: L / 2 + k + 0.6, y0: 5.7, y1: 9.1, s: 8.4, a: 2, p: 'g' })).concat([{ u0: L / 2 - 0.9, u1: L / 2 + 0.9, y0: 1.5, y1: 3.9, p: 'w' }, { u0: L / 2 - 1, u1: L / 2 + 1, y0: 10.9, y1: 12.7, p: 'w' }]);
+    const n = Math.max(1, Math.round(L / 3.55));
+    return spread(L, n, (u) => [
+      { u0: u - 0.68, u1: u + 0.68, y0: 1.5, y1: 3.9, p: 'w' },
+      { u0: u - 0.84, u1: u - 0.1, y0: 5.9, y1: 8.6, s: 8.1, a: 2, p: 'w' }, { u0: u + 0.1, u1: u + 0.84, y0: 5.9, y1: 8.6, s: 8.1, a: 2, p: 'w' },
+      { u0: u - 0.75, u1: u + 0.75, y0: 10.9, y1: 12.7, p: 'w' },
+    ]);
+  };
+  block(mk, main, 0, H, bayOps, ...stone, hi, { trim: C.ashTrim, lip: 0.34 });
+  cornice(main, H);
+  band(mk, main, [[0, 0], [0.16, 0], [0.16, 0.9], [0, 1]], C.ashDark, M.STONE);
+  if (hi) for (let i = 1; i < 6; i++) {
+    const a = main[i], b = main[(i + 1) % 6], L = onWall(mk, a, b);
+    if (i === 4) { // the chamfered corner: a balcony on brackets under three arches
+      mk.box(L / 2 - 2.6, 5.1, 0, L / 2 + 2.6, 5.35, 1.15, C.ashTrim, M.STONE);
+      mk.box(L / 2 - 2.6, 5.35, 1.0, L / 2 + 2.6, 6.2, 1.12, C.screen, M.SCREEN);
+      for (const k of [-2.2, -0.75, 0.75, 2.2]) mk.box(L / 2 + k - 0.14, 4.4, 0, L / 2 + k + 0.14, 5.1, 0.8, C.ashTrim, M.STONE);
+      continue;
+    }
+    const n = Math.max(1, Math.round(L / 3.55)), st = L / n;
+    for (let k = 0; k <= n; k++) { const u = clamp(k * st, 0.32, L - 0.32); mk.box(u - 0.62 * (k && k < n ? 1 : 0.5), 1, 0, u + 0.62 * (k && k < n ? 1 : 0.5), H - 1.15, 0.13, C.ash, M.STONE, 195, 235, 'kbt'); }
+    for (let k = 0; k < n; k++) {
+      const u = (k + 0.5) * st;
+      mk.box(u - 1.0, 5.68, 0, u + 1.0, 5.86, 0.22, C.ashTrim, M.STONE, 200, 240, 'k');
+      mk.box(u - 0.85, 10.72, 0, u + 0.85, 10.86, 0.2, C.ashTrim, M.STONE, 200, 240, 'k');
+      for (let j = -2; j < 3; j++) mk.box(u + j * 0.34 - 0.12, 8.85, 0, u + j * 0.34 + 0.12, 9.35, 0.16, C.ashTrim, M.STONE, 190, 240, 'k');
+      mk.box(u - 0.9, 9.35, 0, u + 0.9, 9.5, 0.24, C.ashTrim, M.STONE, 200, 240, 'k');
     }
   }
-
+  // set back above it, a plain plastered storey
+  const top = grow(main, -3.2);
+  block(mk, top, H - 0.8, 18.6, (i, L) => (L < 6 ? [] : spread(L, Math.max(1, Math.round(L / 4.4)), (u) => [{ u0: u - 0.85, u1: u - 0.1, y0: 15.7, y1: 17.3, p: 'w' }, { u0: u + 0.1, u1: u + 0.85, y0: 15.7, y1: 17.3, p: 'w' }])), C.cream, M.PLASTER, hi, { lip: 0.12 });
+  band(mk, top, [[0, 18.1], [0.12, 18.2], [0.12, 18.6]], C.cream, M.PLASTER);
+  // two-storey wings either side of the portal, each with an arcaded gallery upstairs
+  const wing = [p1, p2, w2, w1], wH = 10.4, skipW = new Set([0, 2]);
+  block(mk, wing, 0, wH, (i, L) => (i === 1 || i === 3 ? [-1, 0, 1].map((k) => ({ u0: L / 2 + k * 3.1 - 1.25, u1: L / 2 + k * 3.1 + 1.25, y0: 5.3, y1: 8.7, s: 7.2, a: 2, p: 'x', d: 1.7 })).concat([-1.5, -0.5, 0.5, 1.5].map((k) => ({ u0: L / 2 + k * 2.3 - 0.5, u1: L / 2 + k * 2.3 + 0.5, y0: 1.3, y1: 3.7, s: 3, a: 2, p: 'w' }))) : []), ...stone, hi, { trim: C.ashTrim, lip: 0.34, back: 1.9, skip: skipW });
+  cornice(wing, wH, skipW);
+  if (hi) for (const i of [1, 3]) {
+    const L = onWall(mk, wing[i], wing[(i + 1) % 4]);
+    for (const k of [-1, 0, 1]) mk.box(L / 2 + k * 3.1 - 1.25, 5.3, -0.24, L / 2 + k * 3.1 + 1.25, 6.15, -0.14, C.screen, M.SCREEN);
+    for (const k of [-1.5, -0.5, 0.5, 1.5]) for (const e of [-0.14, 0.14]) mk.cyl(L / 2 + k * 3.1 + e, 5.3, 0.06, 0.09, 0.08, 2, 6, C.marble, M.MARBLE);
+    mk.box(L / 2 - 4.9, 4.85, 0, L / 2 + 4.9, 5.12, 0.28, C.ashTrim, M.STONE);
+  }
+  // the corner portal: a tall flat slab across the sharp corner
+  const dx = p2[0] - p1[0], dy = p2[1] - p1[1], pl = Math.hypot(dx, dy), nx = dy / pl, ny = -dx / pl, f = 1.5, e = 0.55;
+  const q = (p, k, d) => [p[0] + (dx / pl) * k + nx * d, p[1] + (dy / pl) * k + ny * d];
+  const portal = ccw([q(p1, -e, f), q(p2, e, f), q(p2, e, -3.4), q(p1, -e, -3.4)]), pH = 14.2;
+  const fi = portal.findIndex((_, i) => { const a = portal[i], b = portal[(i + 1) % 4]; return (b[1] - a[1]) * nx - (b[0] - a[0]) * ny > 4 && Math.abs((b[0] - a[0]) * nx + (b[1] - a[1]) * ny) < 0.2; });
+  const PL = lenOf(portal, fi), c = PL / 2;
+  block(mk, portal, 0, pH, (i) => (i === fi ? [{ u0: c - 2.35, u1: c + 2.35, y0: 1, y1: 9.6, s: 6.5, a: 2, p: 'x', d: 1.8, n: 10 }] : []), ...stone, hi, { trim: C.ashTrim, lip: 0.34, back: 2.1 });
+  cornice(portal, pH);
+  onWall(mk, portal[fi], portal[(fi + 1) % 4]);
+  if (hi) {
+    // moulding round the arch, the balcony with its pierced parapet, the doors under it, steps, medallions
+    const A = archPts(c - 2.75, c + 2.75, 6.5, 10.1, true, 10), B = archPts(c - 2.35, c + 2.35, 6.5, 9.6, true, 10);
+    for (let k = 0; k + 1 < A.length; k++) mk.quad([B[k][0], B[k][1], 0.16], [B[k + 1][0], B[k + 1][1], 0.16], [A[k + 1][0], A[k + 1][1], 0.16], [A[k][0], A[k][1], 0.16], C.ashTrim, M.STONE, 240);
+    for (let k = 0; k + 1 < A.length; k++) mk.quad([A[k + 1][0], A[k + 1][1], 0], [A[k][0], A[k][1], 0], [A[k][0], A[k][1], 0.16], [A[k + 1][0], A[k + 1][1], 0.16], C.ashTrim, M.STONE, 215);
+    for (const g2 of [-1, 1]) mk.box(c + g2 * 2.55 - 0.2, 1, 0, c + g2 * 2.55 + 0.2, 6.5, 0.16, C.ashTrim, M.STONE, 200, 235, 'k');
+    mk.box(c - 2.35, 4.55, -1.8, c + 2.35, 4.95, 0.05, C.ashTrim, M.STONE);
+    mk.box(c - 2.35, 4.95, -0.14, c + 2.35, 5.85, 0, C.screen, M.SCREEN);
+    mk.box(c - 1.15, 1, -1.78, c + 1.15, 4.1, -1.66, C.door, M.WOOD);
+    mk.box(c - 1.6, 1, -1.78, c - 1.15, 4.55, -1.5, C.ashTrim, M.STONE); mk.box(c + 1.15, 1, -1.78, c + 1.6, 4.55, -1.5, C.ashTrim, M.STONE);
+    mk.box(c - 1.2, 5, -1.78, c + 1.2, 7.6, -1.66, C.wood, M.WOOD);
+    for (const g2 of [-1, 1]) for (const r of [0, Math.PI / 4]) for (let k = 0; k < 4; k++) {
+      const u = c + g2 * 3.35, y = 9.1, a0 = r + (k * Math.PI) / 2, a1 = a0 + Math.PI / 2, d = 0.1 + r * 0.03;
+      mk.tri([u, y, d], [u + Math.cos(a0) * 0.62, y + Math.sin(a0) * 0.62, d], [u + Math.cos(a1) * 0.62, y + Math.sin(a1) * 0.62, d], C.ashTrim, M.STONE, 235);
+    }
+    for (let k = 0; k < 5; k++) mk.box(c - 2.9 - k * 0.12, 0, 0, c + 2.9 + k * 0.12, 1 - k * 0.2, 0.36 + k * 0.32, C.granite, M.GRANITE, 200, 235, 'k');
+    lamp(mk, c - 3.5, 4.3, 0); lamp(mk, c + 3.5, 4.3, 0);
+    signs.push({ text: 'إدارة الأزهر', kind: 'marble', w: 4.4, h: 1.05, at: mk.toLocal(c, 11.35, 0.2), n: mk.dirToLocal(0, 0, 1) });
+  }
+  // quarter-round piers that ease the slab into the wings
+  mk.cyl(-e - 0.1 + 0.1, 0, -1.5, 1.3, 1.3, wH - 1.2, hi ? 14 : 6, C.ash, M.STONE, 185, 235, true);
+  mk.cyl(PL + e - 0.55, 0, -1.5, 1.3, 1.3, wH - 1.2, hi ? 14 : 6, C.ash, M.STONE, 185, 235, true);
+  mk.resetFrame();
   return mk;
 }
 
-// ---- Building 2: Mashiakhat Al-Azhar (BL[3575], 5-vertex footprint, H = 19.0m)
+// ---- the Imam Muhammad Abduh Hall (1946)
 
-function buildMashiakha(meta, hi, plaquesOut) {
-  const mk = new Mk();
-  const pts = meta.localScene;
-  const ptsMap = meta.localMap;
-  const n = pts.length;
-  const H = meta.h;
-  const [x0, x1, y0, y1] = meta.bboxMap;
-
-  const edges = [];
-  for (let i = 0; i < n; i++) {
-    const a = pts[i], b = pts[(i + 1) % n];
-    const dx = b[0] - a[0], dz = b[1] - a[1], L = Math.hypot(dx, dz);
-    const nx = -dz / (L || 1), nz = dx / (L || 1);
-    edges.push({ i, a, b, L, nx, nz, nyMap: -nz });
-  }
-
-  // Edge 0 (66.3m) runs directly along Al-Azhar Street facing South toward Al-Azhar Mosque (nyMap < -0.8)
-  const frontIdx = edges.find((e) => e.L > 50 && e.nyMap < -0.7)?.i ?? 0;
-  // Edge 4 (36.5m) faces WNW toward the Al-Azhar preset camera
-  const westIdx = edges.find((e) => e.L > 25 && e.nx < -0.7)?.i ?? 4;
-
-  for (const e of edges) {
-    const isFront = e.i === frontIdx;
-    const isWest = e.i === westIdx;
-    const portalWidth = isFront ? 10.6 : isWest ? 6.8 : 0;
-
-    addFacadeEdge(mk, e.a, e.b, H, {
-      groundH: 5.4,
-      stories: 2,
-      colonnade: isFront,
-      portalCenter: isFront || isWest ? e.L * 0.5 : -1,
-      portalWidth,
-      faienceY0: H - 1.5,
-      faienceY1: H - 0.85,
-      lanternSpacing: isWest ? 9.5 : isFront ? 0 : 14.0,
-      bayTarget: isFront ? 4.85 : 4.85,
-    }, hi);
-
-    if (isFront || isWest) {
-      mk.wall(e.a[0], e.a[1], e.b[0], e.b[1], 0);
-      addPortal(mk, e.L * 0.5, H, {
-        width: portalWidth,
-        proj: isFront ? 0.76 : 0.60,
-        crownExtra: isFront ? 2.7 : 1.7,
-        archH: isFront ? 8.8 : 7.6,
-        plaqueAr: isFront ? 'مشيخة الأزهر' : '',
-        plaqueEn: isFront ? 'MASHIAKHAT AL-AZHAR' : '',
-        primary: isFront,
-      }, hi, plaquesOut, meta);
+function buildHall(g, hi, signs) {
+  const mk = new Mk(), S = g.parts.find((p) => p.key === 3621);
+  if (S) {
+    // own axes: a runs north along the west front from its south corner, b runs east into the building
+    const O = [2195.9 - g.cx, -355.8 - g.cy], N = [0.4033, 0.9151], E = [0.9151, -0.4033];
+    const P = (a, b) => [O[0] + N[0] * a + E[0] * b, O[1] + N[1] * a + E[1] * b], ring = (q) => ccw(q.map(([a, b]) => P(a, b)));
+    const inv = (p) => { const x = p[0] - O[0], y = p[1] - O[1]; return [x * N[0] + y * N[1], x * E[0] + y * E[1]]; };
+    // which way a side faces, in those axes: [north, east]
+    const face = (r, i) => { const p = inv(r[i]), q = inv(r[(i + 1) % r.length]), l = Math.hypot(q[0] - p[0], q[1] - p[1]); return [(p[1] - q[1]) / l, (q[0] - p[0]) / l]; };
+    const col = [C.panel, M.PANEL], cap = (r, y, h, skip, step = 0.44) => {
+      band(mk, r, [[0, y - h - 0.12], [0.07, y - h], [0.17, y - 0.22], [0.36, y - 0.14], [0.36, y]], C.panelTrim, M.PANEL, skip);
+      if (hi) flutes(mk, r, 0.12, y - h + 0.1, y - 0.24, step, C.panel, M.PANEL, skip, 0.11);
+    };
+    const plinth = (r, skip) => band(mk, r, [[0.14, 0], [0.14, 1.35], [0, 1.45]], C.granite, M.GRANITE, skip);
+    const teeth = (u, w, y, n = 5) => { for (let k = 0; k < n; k++) mk.box(u - w / 2 + ((k + 0.18) * w) / n, y, 0, u - w / 2 + ((k + 0.82) * w) / n, y + 0.95, 0.12, C.panelTrim, M.PANEL, 185, 240, 'k'); };
+    // west range, with the south portal block at one end and the tower corner at the other
+    const west = ring([[0, 0], [0, 8.86], [53.7, 8.86], [53.7, 6.1], [47.9, 0]]), wH = 13.5, W = {};
+    west.forEach((_, i) => { const [n, e] = face(west, i); W[n < -0.9 ? 'S' : e < -0.9 ? 'W' : e > 0.9 ? 'E' : n > 0.9 ? 'N' : 'C'] = i; });
+    const fromS = (L, a) => L - a; // seen from outside, the west front runs north to south
+    const WIN = [8.6, 12.85, 17.1, 21.4, 25.7];
+    block(mk, west, 0, wH, (i, L) => {
+      if (i === W.S) return [{ u0: L / 2 - 1.35, u1: L / 2 + 1.35, y0: 1, y1: 7.5, s: 5.2, a: 2, p: 'x', d: 1.7, n: 9 }];
+      if (i === W.W) return WIN.flatMap((a, k) => { const u = fromS(L, a); return [{ u0: u - 1.12, u1: u + 1.12, y0: 6.6, y1: 8.9, p: k % 3 ? 'g' : 'w' }, { u0: u - 1.12, u1: u + 1.12, y0: 1.6, y1: 3.6, p: 'g' }]; })
+        .concat([{ u0: fromS(L, 2.4) - 0.42, u1: fromS(L, 2.4) + 0.42, y0: 6.8, y1: 9.3, p: 'x' }], [41.2, 42.5, 43.8].map((a) => ({ u0: fromS(L, a) - 0.3, u1: fromS(L, a) + 0.3, y0: 6.5, y1: 8.9, p: 'g' })));
+      if (i === W.C) return [-1.4, 0, 1.4].map((k) => ({ u0: L / 2 + k - 0.32, u1: L / 2 + k + 0.32, y0: 6.5, y1: 8.9, p: 'g' }));
+      return [];
+    }, ...col, hi, { trim: C.panelTrim, lip: 0.36, back: 2 });
+    cap(west, wH, 0.95, new Set([W.E, W.N])); plinth(west, new Set([W.E, W.N]));
+    if (hi) {
+      const L = onWall(mk, west[W.W], west[(W.W + 1) % 5]);
+      WIN.forEach((a, k) => { const u = fromS(L, a); teeth(u, 2.6, 9.15, 6); mk.box(u - 1.25, 6.42, 0, u + 1.25, 6.58, 0.2, C.panelTrim, M.PANEL, 200, 240, 'k'); if (k !== 1) acUnit(mk, u + (k % 2 ? 0.5 : -0.4), 5.75); });
+      for (const a of [6.4, 15, 23.6]) mk.cyl(fromS(L, a), 0, 0.16, 0.08, 0.08, wH - 1.1, 6, C.cream, M.PLASTER);
+    }
+    // bay of three arches standing forward and above the front, near the tower
+    {
+      const r = ring([[28.3, -0.75], [28.3, 3], [37.6, 3], [37.6, -0.75]]), i = r.findIndex((_, k) => face(r, k)[1] < -0.9), bH = 16.2;
+      block(mk, r, 0, bH, (k, L) => (k === i ? [-1.5, 0, 1.5].flatMap((t) => [{ u0: L / 2 + t - 0.52, u1: L / 2 + t + 0.52, y0: 11.5, y1: 13.5, s: 12.9, a: 1, p: 'g' }, { u0: L / 2 + t - 0.5, u1: L / 2 + t + 0.5, y0: 6.5, y1: 9.1, p: 'g' }, { u0: L / 2 + t - 0.5, u1: L / 2 + t + 0.5, y0: 1.7, y1: 3.8, p: 'g' }]) : []), ...col, hi, { trim: C.panelTrim, lip: 0.36 });
+      cap(r, bH, 0.95); plinth(r); band(mk, r, [[0, 10.6], [0.25, 10.7], [0.25, 10.95], [0, 11]], C.panelTrim, M.PANEL);
+    }
+    // the south portal: a slab with a deep carved cornice, a keel arch on marble columns
+    {
+      const r = ring([[-0.85, 1.05], [-0.85, 7.8], [0.6, 7.8], [0.6, 1.05]]), i = r.findIndex((_, k) => face(r, k)[0] < -0.9), sH = 11.2, a = r[i], b = r[(i + 1) % 4], PL = lenOf(r, i), c = PL / 2;
+      block(mk, r, 0, sH, (k) => (k === i ? [{ u0: c - 1.45, u1: c + 1.45, y0: 0.6, y1: 7.6, s: 5.3, a: 2, p: 'x', d: 1.35, n: 9 }] : []), ...col, hi, { trim: C.panelTrim, lip: 0.36, back: 1.38, skip: new Set([(i + 2) % 4]) });
+      const skip = new Set([(i + 2) % 4]);
+      band(mk, r, [[0, sH - 1.75], [0.08, sH - 1.65], [0.42, sH - 0.35], [0.55, sH - 0.25], [0.55, sH]], C.panelTrim, M.PANEL, skip);
       if (hi) {
-        mk.wall(e.a[0], e.a[1], e.b[0], e.b[1], 0);
-        const halfP = portalWidth * 0.5 - 0.55;
-        addLantern(mk, e.L * 0.5 - halfP, 4.2, isFront ? 0.76 : 0.60, true);
-        addLantern(mk, e.L * 0.5 + halfP, 4.2, isFront ? 0.76 : 0.60, true);
+        flutes(mk, r, 0.2, sH - 1.6, sH - 0.36, 0.4, C.panel, M.PANEL, skip, 0.2);
+        onWall(mk, a, b);
+        teeth(c, 4.2, 8.05, 11);
+        for (const s of [-1, 1]) {
+          mk.box(c + s * 2.25 - 0.09, 0.6, 0, c + s * 2.25 + 0.09, 9.1, 0.1, C.panelTrim, M.PANEL, 200, 235, 'k');
+          mk.cyl(c + s * 1.62, 0.6, 0.12, 0.2, 0.18, 3.9, 10, C.marble, M.MARBLE); mk.cyl(c + s * 1.62, 4.5, 0.12, 0.18, 0.36, 0.7, 8, C.panelTrim, M.PANEL, 200, 240, true);
+          lamp(mk, c + s * 2.8, 4.4, 0);
+        }
+        mk.box(c - 2.34, 9.05, 0, c + 2.34, 9.2, 0.12, C.panelTrim, M.PANEL, 200, 240, 'k');
+        const A = archPts(c - 1.85, c + 1.85, 5.3, 8, true, 9), B = archPts(c - 1.45, c + 1.45, 5.3, 7.6, true, 9);
+        for (let k = 0; k + 1 < A.length; k++) mk.quad([B[k][0], B[k][1], 0.1], [B[k + 1][0], B[k + 1][1], 0.1], [A[k + 1][0], A[k + 1][1], 0.1], [A[k][0], A[k][1], 0.1], C.panelTrim, M.PANEL, 240);
+        mk.box(c - 1.45, 0.6, -1.33, c + 1.45, 5.2, -1.2, C.panelDark, M.PANEL); mk.box(c - 1.05, 0.6, -1.2, c + 1.05, 3.6, -1.1, C.door, M.WOOD);
+        mk.box(c - 1.3, 3.7, -1.2, c + 1.3, 4.4, -1.05, C.panelTrim, M.PANEL); mk.box(c - 0.32, 5.3, -1.33, c + 0.32, 6.5, -1.22, C.glass, M.GLASS);
+        for (let k = 0; k < 3; k++) mk.box(c - 2.2 - k * 0.15, 0, 0, c + 2.2 + k * 0.15, 0.6 - k * 0.2, 0.5 + k * 0.34, C.granite, M.GRANITE, 200, 235, 'k');
       }
     }
+    // the fan: twelve flat bays bent round the seats, each with a tall arched light between two slim ones
+    const Z = [35, 18.3], rad = 30.4, a0 = Math.atan2(8.9 - Z[1], 6.7 - Z[0]) + TAU, a1 = Math.atan2(49.2 - Z[1], 41.6 - Z[0]), nb = 12, fan = [[41.6, 8.9]];
+    for (let k = 0; k <= nb; k++) { const a = lerp(a0, a1, k / nb); fan.push([Z[0] + Math.cos(a) * rad, Z[1] + Math.sin(a) * rad]); }
+    const F = ring(fan), fH = 16, flat = new Set(F.map((_, i) => i).filter((i) => lenOf(F, i) > 8));
+    block(mk, F, 0, fH, (i, L) => (flat.has(i) ? [] : [{ u0: L / 2 - 0.72, u1: L / 2 + 0.72, y0: 6.6, y1: 11, s: 10, a: 1, p: 'g' }, ...[-1.42, 1.42].flatMap((t) => [{ u0: L / 2 + t - 0.3, u1: L / 2 + t + 0.3, y0: 6.6, y1: 8.9, p: 'g' }]), ...[-1.3, 0, 1.3].map((t) => ({ u0: L / 2 + t - 0.42, u1: L / 2 + t + 0.42, y0: 2.8, y1: 4.7, p: 'x' }))]), ...col, hi, { trim: C.panelTrim, lip: 0.36, para: 1 });
+    cap(F, fH, 1.05, flat); plinth(F, flat);
+    band(mk, F, [[0, 2.2], [0.16, 2.3], [0.16, 2.5], [0, 2.55]], C.panelTrim, M.PANEL, flat);
+    if (hi) F.forEach((_, i) => { if (flat.has(i)) return; const L = onWall(mk, F[i], F[(i + 1) % F.length]); teeth(L / 2, 3.4, 11.6, 9); mk.box(L / 2 - 1.9, 6.35, 0, L / 2 + 1.9, 6.52, 0.2, C.panelTrim, M.PANEL, 200, 240, 'k'); mk.box(L / 2 - 1.78, 6.5, 0, L / 2 - 1.86 + 0.16, 11.6, 0.08, C.panelTrim, M.PANEL, 200, 235, 'k'); mk.box(L / 2 + 1.7, 6.5, 0, L / 2 + 1.86, 11.6, 0.08, C.panelTrim, M.PANEL, 200, 235, 'k'); });
+    // north range on Al-Azhar Street
+    const north = ring([[41.6, 8.86], [41.6, 49.2], [41.7, 53], [45.7, 52.9], [45.7, 51.1], [54.4, 51], [53.7, 8.86]]), ni = north.findIndex((_, i) => face(north, i)[0] > 0.9 && lenOf(north, i) > 30);
+    block(mk, north, 0, wH, (i, L) => (i === ni ? spread(L, 8, (u) => [{ u0: u - 0.8, u1: u + 0.8, y0: 5.6, y1: 9.3, s: 8.5, a: 1, p: 'g' }, { u0: u - 0.8, u1: u + 0.8, y0: 1.8, y1: 3.8, p: 'w' }]) : face(north, i)[1] > 0.9 && lenOf(north, i) > 6 ? spread(L, 2, (u) => [{ u0: u - 0.8, u1: u + 0.8, y0: 6.4, y1: 8.8, p: 'g' }]) : []), ...col, hi, { trim: C.panelTrim, lip: 0.36 });
+    cap(north, wH, 0.95, new Set(north.map((_, i) => i).filter((i) => { const f = face(north, i); return f[1] < -0.9 || f[0] < -0.9; }))); plinth(north, new Set(north.map((_, i) => i).filter((i) => face(north, i)[1] < -0.9)));
+    if (hi) { const L = onWall(mk, north[ni], north[(ni + 1) % north.length]); for (let k = 0; k < 8; k++) { teeth(((k + 0.5) * L) / 8, 2.4, 9.7, 6); mk.box(((k + 0.5) * L) / 8 - 1.2, 5.38, 0, ((k + 0.5) * L) / 8 + 1.2, 5.55, 0.2, C.panelTrim, M.PANEL, 200, 240, 'k'); } for (const u of [L * 0.25, L * 0.5, L * 0.75]) lamp(mk, u, 3.9, 0); }
+    // the roof steps up over the stage: a low tier, the high one behind it, and the tall block at the south end
+    const tier = (q, y0, y1, ops) => { const r = ring(q); block(mk, r, y0, y1, ops, ...col, hi, { trim: C.panelTrim, lip: 0.28 }); band(mk, r, [[0, y1 - 0.5], [0.28, y1 - 0.32], [0.28, y1]], C.panelTrim, M.PANEL); return r; };
+    tier([[7.3, 3.1], [7.3, 8], [40, 8], [40, 3.1]], wH - 1, 18.1);
+    const hiT = ring([[16, 5.4], [16, 24], [41, 24], [41, 5.4]]);
+    tier([[16, 5.4], [16, 24], [41, 24], [41, 5.4]], wH - 1, 21.2, (i, L) => (face(hiT, i)[1] < -0.9 ? [-1.5, 0, 1.5].map((t) => ({ u0: L * 0.28 + t - 0.42, u1: L * 0.28 + t + 0.42, y0: 18.5, y1: 19.7, s: 19.2, a: 1, p: 'g' })) : []));
+    const tall = ring([[6.2, 4.4], [6.2, 11.6], [17, 11.6], [17, 4.4]]);
+    block(mk, tall, wH - 1, 24, (i, L) => (face(tall, i)[0] < -0.9 ? [{ u0: L * 0.55 - 0.45, u1: L * 0.55 + 0.45, y0: 20.8, y1: 21.6, p: 'x' }, { u0: L * 0.5 - 0.35, u1: L * 0.5 + 0.35, y0: 14.6, y1: 16.9, p: 'x' }] : []), ...col, hi, { trim: C.panelTrim, lip: 0.36 });
+    cap(tall, 24, 0.85);
+    { const r = ring([[36.5, 1.6], [36.5, 6], [42.5, 6], [42.5, 1.6]]); block(mk, r, wH - 0.8, 17.4, null, ...col, hi, { trim: C.panelTrim }); }
+    if (hi) { // the university's name in metal letters on the high roof, read from the mosque side
+      const p = P(31, 5.3), q = P(26, 5.3), n = [-E[0], 0, E[1]];
+      signs.push({ text: 'جامعة الأزهر', kind: 'metal', w: 8.6, h: 1.25, at: [(p[0] + q[0]) / 2, 21.95, -(p[1] + q[1]) / 2], n });
+    }
+    // ---- the tower
+    const T0 = [45.2, 5.6], oct = (h, f2) => ring([[h, f2], [f2, h], [-f2, h], [-h, f2], [-h, -f2], [-f2, -h], [f2, -h], [h, -f2]].map(([a, b]) => [T0[0] + a, T0[1] + b]));
+    const sh = oct(3.65, 1.8), wide = (i) => lenOf(sh, i) > 3;
+    block(mk, sh, wH - 1.2, 29.9, (i, L) => (wide(i) ? [{ u0: L / 2 - 0.27, u1: L / 2 + 0.27, y0: 14, y1: 23.8, s: 23.4, a: 1, p: 'g', d: 0.4 }] : []), ...col, hi, { para: 0.05 });
+    sh.forEach((p, i) => {
+      if (!wide(i)) return;
+      const L = onWall(mk, p, sh[(i + 1) % 8]), u = L / 2, y = 27.5, seg = hi ? 14 : 8;
+      if (hi) {
+        for (const s of [-1, 1]) mk.box(u + s * 0.75 - 0.09, 14, 0, u + s * 0.75 + 0.09, 25.7, 0.08, C.panelTrim, M.PANEL, 210, 240, 'k');
+        for (const k of [-1, 0, 1]) mk.box(u + k * 0.34 - 0.11, 24.5, 0, u + k * 0.34 + 0.11, 25.3, 0.14, C.panelTrim, M.PANEL, 195, 240, 'k');
+        for (const r of [0, Math.PI / 4]) for (let k = 0; k < 4; k++) { const b0 = r + (k * Math.PI) / 2, b1 = b0 + Math.PI / 2, d = 0.07 + r * 0.02; mk.tri([u, y, d], [u + Math.cos(b0) * 1.28, y + Math.sin(b0) * 1.28, d], [u + Math.cos(b1) * 1.28, y + Math.sin(b1) * 1.28, d], C.panelTrim, M.PANEL, 235); }
+      }
+      for (let k = 0; k < seg; k++) { const b0 = (k / seg) * TAU, b1 = ((k + 1) / seg) * TAU; mk.tri([u, y, 0.13], [u + Math.cos(b0) * 0.8, y + Math.sin(b0) * 0.8, 0.13], [u + Math.cos(b1) * 0.8, y + Math.sin(b1) * 0.8, 0.13], C.glass, M.GLASS, 190); }
+    });
+    band(mk, sh, [[0, 29.3], [0.1, 29.4], [0.1, 30.7], [0.18, 30.8], [0.5, 32.1], [0.5, 32.4]], C.panelTrim, M.PANEL);
+    if (hi) { flutes(mk, sh, 0.24, 30.95, 32.05, 0.4, C.panel, M.PANEL, null, 0.16); flutes(mk, sh, 0.1, 29.6, 30.5, 0.62, C.panel, M.PANEL, null, 0.07); }
+    lid(mk, grow(sh, 0.5), 32.4, C.panelTrim, M.PANEL);
+    const gal = grow(sh, 0.12), inG = grow(gal, -0.42), bays = (i) => (wide(i) ? 3 : 2), y3 = 34.5, y4 = 36.4;
+    const arches = (i, L) => spread(L, bays(i), (u) => { const w = L / bays(i) / 2 - 0.13; return [{ u0: u - w, u1: u + w, y0: y3, y1: 35.6, s: 34.85, a: 2, p: 'o', d: 0.42 }]; });
+    for (let i = 0; i < 8; i++) {
+      const k = (i + 1) % 8, L = onWall(mk, gal[i], gal[k]), n = bays(i);
+      if (hi) {
+        const back = mk.i.length; // the open arches must not get the dark sheet the solid walls have
+        wall(mk, gal[i], gal[k], y3, y4, arches(i, L), ...col, true); mk.i.splice(back, 6);
+        const b2 = mk.i.length, Li = lenOf(inG, i); wall(mk, inG[k], inG[i], y3, y4, arches(i, Li).map((o) => ({ ...o, d: 0.01 })), ...col, true); mk.i.splice(b2, 6);
+      } else { onWall(mk, gal[i], gal[k]); mk.quad([0, 35.1, 0], [L, 35.1, 0], [L, y4, 0], [0, y4, 0], ...col, 225); }
+      onWall(mk, gal[i], gal[k]);
+      for (let j = 0; j < n; j++) { const u = (j * L) / n; mk.cyl(u, 32.4, -0.2, 0.17, 0.15, y3 - 32.4 + (hi ? 0 : 0.7), hi ? 8 : 4, C.panelTrim, M.PANEL); if (hi) mk.box(u - 0.24, y3 - 0.22, -0.44, u + 0.24, y3, 0.04, C.panelTrim, M.PANEL, 200, 240, 't'); }
+    }
+    lid(mk, inG, y4 - 0.1, C.panelDark, M.PANEL, true);
+    band(mk, gal, [[0, 36.2], [0.14, 36.4], [0.3, 36.7], [0.72, 37.6], [0.86, 37.7], [0.86, 38.2]], C.panelTrim, M.PANEL);
+    if (hi) flutes(mk, gal, 0.45, 36.75, 37.55, 0.42, C.panel, M.PANEL, null, 0.2);
+    lid(mk, grow(gal, 0.86), 38.2, C.panelTrim, M.PANEL);
+    crest(mk, gal, 0.74, 38.2, 0.62, hi ? 0.5 : 1.5, C.panelTrim, M.PANEL);
     mk.resetFrame();
+    const [tx, ty] = P(T0[0], T0[1]), tz = -ty, sg = hi ? 28 : 12;
+    mk.lathe(tx, tz, [[3.5, 38.2, 200], [3.5, 38.55], [3.1, 38.7], [2.72, 39.2, 215], [2.72, 39.45]], sg, C.panelTrim, M.PANEL);
+    mk.lathe(tx, tz, Array.from({ length: hi ? 10 : 5 }, (_, k, m = hi ? 9 : 4) => [2.72 * Math.cos((k / m) * Math.PI / 2), 39.45 + 2.75 * Math.sin((k / m) * Math.PI / 2)]), sg, C.dome, M.PANEL);
+    mk.cyl(tx, 42.1, tz, 0.3, 0.07, 0.75, 8, C.brass, M.BRASS); mk.cyl(tx, 42.8, tz, 0.06, 0.05, 0.7, 6, C.brass, M.BRASS);
+    if (hi) { // open crescent, turned to the street
+      const c = [N[0], -N[1]];
+      for (let k = 0; k < 12; k++) for (const s of [1, -1]) {
+        const b0 = -1.2 + (k / 12) * 5.5, b1 = -1.2 + ((k + 1) / 12) * 5.5, pt = (b, r) => [tx + Math.cos(b) * r * c[0], 43.85 + Math.sin(b) * r, tz + Math.cos(b) * r * c[1]], th = (j) => 0.03 + 0.09 * Math.sin((j / 12) * Math.PI);
+        const q = [pt(b0, 0.42 - th(k)), pt(b0, 0.42), pt(b1, 0.42), pt(b1, 0.42 - th(k + 1))];
+        s > 0 ? mk.quad(...q, C.brass, M.BRASS, 235) : mk.quad(q[3], q[2], q[1], q[0], C.brass, M.BRASS, 235);
+      }
+    }
   }
+  // the low cream buildings in the garden; the long one has white pierced screens under round arches
+  for (const K of g.parts) {
+    if (K.key === 3621) continue;
+    const r = K.loc, H = K.h, big = K.key === 4590, arch = (u) => ({ u0: u - 1, u1: u + 1, y0: 0.5, y1: 2.9, s: 1.9, a: 1, p: 'v', d: 0.15 });
+    block(mk, r, 0, H, (i, L) => (L > 20 ? [0.12, 0.42, 0.58, 0.88].map((t) => arch(L * t)) : big ? [arch(L / 2)] : L > 9 ? [{ u0: L * 0.3 - 0.6, u1: L * 0.3 + 0.6, y0: 1, y1: 2.1, p: 'w', d: 0.15 }, { u0: L * 0.7 - 0.55, u1: L * 0.7 + 0.55, y0: 0.05, y1: 2.2, p: 'k', d: 0.15 }] : []), C.cream, M.PLASTER, hi, { lip: 0.18, trim: C.marble, para: 0.4 });
+    band(mk, r, [[0, H - 0.4], [0.18, H - 0.3], [0.18, H]], C.marble, M.MARBLE);
+    r.forEach((p, i) => {
+      const L = onWall(mk, p, r[(i + 1) % r.length]);
+      if (L < 20) return;
+      for (const t of [0.27, 0.73]) { // stone gates with a keel arch
+        mk.box(L * t - 1.7, 0, -0.1, L * t + 1.7, H + 0.7, 0.45, C.panel, M.PANEL);
+        if (!hi) { mk.box(L * t - 0.75, 0, 0.45, L * t + 0.75, 2.9, 0.5, C.dark, M.PLASTER); continue; }
+        const A = archPts(L * t - 0.8, L * t + 0.8, 2, 3.2, true, 6);
+        for (let k = 0; k + 1 < A.length; k++) mk.quad([A[k][0], 0, 0.47], [A[k + 1][0], 0, 0.47], [A[k + 1][0], A[k + 1][1], 0.47], [A[k][0], A[k][1], 0.47], C.door, M.WOOD, 170);
+      }
+    });
+  }
+  mk.resetFrame();
+  return mk;
+}
 
-  // Roof slab, parapet, and crowning stepped merlons around all 5 facades
-  addRoofAndParapet(mk, meta, H, 0.95, hi, null);
+// ---- the faculties
 
-  // Central ceremonial ribbed dome strictly inside the 5-vertex footprint
-  const mainC = findInscribedCenter(ptsMap, x0, x1, y0, y1, 1.0);
-  const domeR = clamp(mainC.r * 0.37, 5.2, 6.3);
-  addNeoIslamicDome(mk, mainC.x, H, -mainC.y, domeR, hi, {
-    drumH: 3.8,
-    domeH: 6.2,
-    plinthH: 1.75,
-    ribCount: 12,
-    ribAmp: 0.048,
-    finialScale: 1.25,
-  });
-
-  // Up to 4 corner domed kiosks placed strictly inside the polygon near major corners
-  const kiosks = [];
-  for (let i = 0; i < n; i++) {
-    const p = ptsMap[i];
-    // Pull corner inward toward mainC until strictly inside with >= 4.2m clearance from all edges
-    let placed = null;
-    for (let t = 0.22; t <= 0.52; t += 0.04) {
-      const kx = lerp(p[0], mainC.x, t);
-      const ky = lerp(p[1], mainC.y, t);
-      const clr = distToPoly2D(ptsMap, kx, ky);
-      const sep = Math.hypot(kx - mainC.x, ky - mainC.y);
-      if (clr >= 4.0 && sep >= domeR + 4.4) {
-        if (kiosks.every((q) => Math.hypot(kx - q[0], ky - q[1]) >= 8.5)) {
-          placed = [kx, ky, Math.min(2.65, clr * 0.55)];
-          break;
+// Rows of windows by storey. style: 'n' plain rows, 'p' tall piers with deep-set windows, 's' a stair strip in the middle, 'b' blank
+const LOOK = {
+  3589: { 11: 'p', 7: 'b', 8: 'p', 6: 'd' },
+  4574: { 7: 'd', 4: 'o', 5: 'b' },
+  4572: { 16: 'n' },
+  3622: { 0: 's', 2: 's' },
+};
+function buildFaculties(g, hi, signs) {
+  const mk = new Mk(), col = [C.pale, M.PANEL];
+  for (const part of g.parts) {
+    const look = LOOK[part.key] || {}, H = part.h, rows = 4, fl = (H - 1.5) / rows, src = part.loc;
+    // the mapped outline is in file order; find its first corner again after any turn-round
+    const site = SITE.univ.at.find((q) => q[0] === part.key), fx = site[1] - g.cx, fy = site[2] - g.cy;
+    let z = 0; src.forEach((p, i) => { if (Math.hypot(p[0] - fx, p[1] - fy) < Math.hypot(src[z][0] - fx, src[z][1] - fy)) z = i; });
+    const r = src.map((_, i) => src[(i + z) % src.length]), kind = (i, L) => (L < 3.4 ? 'b' : look[i] || 'n');
+    const nBay = (k, L) => Math.max(1, Math.round(L / (k === 'p' ? 4.5 : 4.15)));
+    const doorAt = (L, n) => ((Math.floor(n / 2) + 0.5) * L) / n;
+    const ops = (i, L) => {
+      const k = kind(i, L), n = nBay(k, L), o = [];
+      if (k === 'b') return o;
+      if (k === 'o') return [{ u0: L / 2 - 0.55, u1: L / 2 + 0.55, y0: H - 4.6, y1: H - 3.5, s: H - 4.05, a: 1, p: 'x' }];
+      for (let b = 0; b < n; b++) {
+        const u = ((b + 0.5) * L) / n, mid = k === 's' && b === n >> 1;
+        for (let f = 0; f < rows; f++) {
+          const y = 1.25 + f * fl, h1 = hash(i * 17 + b, f + part.key);
+          if (k === 'd' && f === 0 && Math.abs(u - doorAt(L, n)) < 0.1) { o.push({ u0: u - 1.3, u1: u + 1.3, y0: 0.4, y1: 3.5, p: 'k', d: 0.7 }); continue; }
+          if (mid) { if (f) o.push({ u0: u - 1, u1: u + 1, y0: y + 0.1, y1: y + 2.5, p: 'x', d: 0.5 }); else o.push({ u0: u - 1, u1: u + 1, y0: 0.4, y1: 3.3, p: 'k', d: 0.6 }); continue; }
+          if (k === 'p') o.push({ u0: u - 1.15, u1: u + 1.15, y0: y + (f === 3 ? 0.2 : 0.45), y1: y + (f === 3 ? 2.6 : 2.05), p: h1 < 0.7 ? 'g' : 'w', d: f === 3 ? 0.55 : 0.3 });
+          else o.push({ u0: u - 0.78, u1: u + 0.78, y0: y, y1: y + 2, p: h1 < 0.55 ? 'w' : 'g' });
         }
       }
+      return o;
+    };
+    block(mk, r, 0, H, ops, ...col, hi, { trim: C.panelTrim, lip: 0.22, back: 0.85 });
+    band(mk, r, [[0, H - 0.75], [0.1, H - 0.65], [0.12, H - 0.3], [0.22, H - 0.22], [0.22, H]], C.panelTrim, M.PANEL);
+    band(mk, r, [[0.1, 0], [0.1, 0.95], [0, 1.02]], C.granite, M.GRANITE);
+    for (let i = 0; i < r.length; i++) {
+      const L = onWall(mk, r[i], r[(i + 1) % r.length]), k = kind(i, L), n = nBay(k, L);
+      if (k === 'p') {
+        for (let b = 0; b <= n; b++) { const u = clamp((b * L) / n, 0.34, L - 0.34); mk.box(u - 0.34, 0, 0, u + 0.34, H - 0.8, 0.85, C.panelTrim, M.PANEL, 190, 235, 'kbt'); }
+        mk.box(0, H - 1.05, 0, L, H - 0.72, 0.95, C.panelTrim, M.PANEL, 200, 240, 'k');
+      }
+      if (k === 'b' && L > 12) for (const t of [0.34, 0.67]) mk.box(L * t - 0.1, 1, 0, L * t + 0.1, H - 0.8, 0.09, C.panelTrim, M.PANEL, 200, 235, 'kbt');
+      if (k === 's') { const u = ((n >> 1) + 0.5) * (L / n); for (const s of [-1, 1]) mk.box(u + s * 1.75 - 0.22, 0, 0, u + s * 1.75 + 0.22, H - 0.8, 0.45, C.panelTrim, M.PANEL, 195, 235, 'kbt'); }
+      if (!hi || k === 'b' || k === 'o') continue;
+      if (k !== 'p') for (let b = 0; b < n; b++) {
+        const u = ((b + 0.5) * L) / n;
+        if (k === 's' && b === n >> 1) continue;
+        for (let f = 0; f < rows; f++) {
+          const y = 1.25 + f * fl;
+          if (k === 'd' && f === 0 && Math.abs(u - doorAt(L, n)) < 0.1) continue;
+          mk.box(u - 0.95, y - 0.16, 0, u + 0.95, y, 0.2, C.panelTrim, M.PANEL, 200, 240, 'kb');
+          if (hash(b * 7 + i, f * 3 + part.key) > 0.86) acUnit(mk, u + 0.2, y - 0.85);
+        }
+      }
+      if (k === 'd') {
+        const u = doorAt(L, n);
+        for (const s of [-1, 1]) { mk.box(u + s * 1.62 - 0.3, 0, 0, u + s * 1.62 + 0.3, 5.1, 0.55, C.panelTrim, M.PANEL, 190, 235, 'k'); lamp(mk, u + s * 1.62, 3.1, 0.55); }
+        mk.box(u - 1.32, 3.5, 0, u + 1.32, 3.85, 0.5, C.panelTrim, M.PANEL); mk.box(u - 2.1, 5.1, 0, u + 2.1, 5.35, 0.75, C.panelTrim, M.PANEL);
+        for (let s = 0; s < 2; s++) mk.box(u - 1.9 - s * 0.2, 0, 0, u + 1.9 + s * 0.2, 0.4 - s * 0.2, 0.95 + s * 0.35, C.granite, M.GRANITE, 200, 235, 'k');
+        // the marble name over the Sharia faculty's door
+        if (part.key === 4574) signs.push({ text: 'كلية الشريعة', kind: 'marble', w: 2.6, h: 0.95, at: mk.toLocal(u, 4.45, 0.36), n: mk.dirToLocal(0, 0, 1) });
+      }
     }
-    if (placed) kiosks.push(placed);
-    if (kiosks.length >= 4) break;
-  }
-  for (const [kx, ky, kr] of kiosks) {
-    addCornerKiosk(mk, kx, H, -ky, kr, hi);
-  }
-
-  // Decorative central rooftop courtyard parapet framing on near LOD
-  if (hi) {
+    // stair heads and tanks on the flat roofs
+    const [mx, my] = r.reduce((s, p) => [s[0] + p[0] / r.length, s[1] + p[1] / r.length], [0, 0]);
+    let bi = 0; for (let i = 1; i < r.length; i++) if (lenOf(r, i) > lenOf(r, bi)) bi = i;
+    const L = onWall(mk, r[bi], r[(bi + 1) % r.length]);
+    for (const t of [0.3, 0.72]) mk.box(L * t - 2, H - 0.75, -6.4, L * t + 2, H + 2, -3, C.pale, M.PANEL);
     mk.resetFrame();
-    const rBox = domeR + 1.85;
-    if (distToPoly2D(ptsMap, mainC.x, mainC.y) > rBox + 1.5) {
-      mk.cyl(mainC.x, H, -mainC.y, rBox, rBox, 0.72, 8, C.stoneTrim, M.STONE, 195, 232, true, false);
-    }
   }
-
   return mk;
 }
 
-// ---- Pure headless geometry builder (exported for Node unit tests and browser init)
+// ---- both levels of detail for every group
 
+const BUILD = { admin: buildAdmin, hall: buildHall, univ: buildFaculties };
 export function buildAzharGeos(prepData, T) {
-  const data = prepData || prepAzharUniv({});
-  const univPlaques = [];
-  const mashPlaques = [];
-
-  const univFar = buildUniversity(data.univ, false, null).geo(T);
-  const univNear = buildUniversity(data.univ, true, univPlaques).geo(T);
-  const mashFar = buildMashiakha(data.mashiakha, false, null).geo(T);
-  const mashNear = buildMashiakha(data.mashiakha, true, mashPlaques).geo(T);
-
-  return {
-    univ: { far: univFar, near: univNear, plaques: univPlaques, meta: data.univ },
-    mashiakha: { far: mashFar, near: mashNear, plaques: mashPlaques, meta: data.mashiakha },
-  };
+  const out = {};
+  for (const k in BUILD) {
+    if (!prepData[k]) continue;
+    const signs = [];
+    out[k] = { far: BUILD[k](prepData[k], false, []).geo(T), near: BUILD[k](prepData[k], true, signs).geo(T), signs, meta: prepData[k] };
+  }
+  return out;
 }
 
-// ---- Bilingual Arabic/English carved entrance plaques (browser CanvasTexture, near LOD only)
+// ---- Arabic lettering: ink on marble over the doors, metal letters in a frame on the roof
 
-function createPlaqueMesh(T, desc, origin, userData) {
+function signMesh(T, s, origin) {
   if (typeof document === 'undefined') return null;
-  const canvas = document.createElement('canvas');
-  canvas.width = 512;
-  canvas.height = 192;
-  const g = canvas.getContext('2d');
+  const c = document.createElement('canvas'), metal = s.kind === 'metal';
+  c.width = metal ? 1024 : 512; c.height = Math.round((c.width * s.h) / s.w);
+  const g = c.getContext('2d'), W = c.width, H = c.height;
   if (!g) return null;
-
-  // Warm carved limestone tablet with subtle recessed border
-  g.fillStyle = '#c8b89a';
-  g.fillRect(0, 0, 512, 192);
-  g.strokeStyle = '#6f5c41';
-  g.lineWidth = 10;
-  g.strokeRect(8, 8, 496, 176);
-  g.strokeStyle = '#b98f46';
-  g.lineWidth = 3;
-  g.strokeRect(20, 20, 472, 152);
-
-  // Subtle corner diamond accents
-  g.fillStyle = '#1f6a60';
-  for (const [cx, cy] of [[34, 34], [478, 34], [34, 158], [478, 158]]) {
-    g.beginPath();
-    g.moveTo(cx, cy - 7); g.lineTo(cx + 7, cy); g.lineTo(cx, cy + 7); g.lineTo(cx - 7, cy);
-    g.closePath();
-    g.fill();
-  }
-
-  // Arabic title + English subtitle
-  g.textAlign = 'center';
-  g.textBaseline = 'middle';
-  g.fillStyle = '#241b12';
-  g.font = '700 62px "Reem Kufi","Amiri","Noto Naskh Arabic",Georgia,serif';
-  g.fillText(desc.ar, 256, 76, 430);
-  g.fillStyle = '#3c2e1f';
-  g.font = '600 28px Georgia,"Times New Roman",serif';
-  g.fillText(desc.en, 256, 138, 430);
-
-  const tex = new T.CanvasTexture(canvas);
-  tex.colorSpace = T.SRGBColorSpace;
-  tex.anisotropy = 4;
-
-  const mat = new T.MeshStandardMaterial({
-    map: tex,
-    emissiveMap: tex,
-    emissive: new T.Color(0xffd28a),
-    emissiveIntensity: 0.05,
-    roughness: 0.72,
-    metalness: 0.04,
-    polygonOffset: true,
-    polygonOffsetFactor: -2,
-    polygonOffsetUnits: -2,
-  });
-
-  const geo = new T.PlaneGeometry(desc.width, desc.height);
-  const mesh = new T.Mesh(geo, mat);
-  mesh.position.set(
-    origin[0] + desc.pos[0],
-    origin[1] + desc.pos[1],
-    origin[2] + desc.pos[2]
-  );
-  // Orient plane normal (+Z) to face outward along desc.normal
-  mesh.rotation.y = Math.atan2(desc.normal[0], desc.normal[2]);
-  mesh.castShadow = false;
-  mesh.receiveShadow = true;
-  mesh.renderOrder = 22;
-  mesh.visible = false;
-  mesh.matrixAutoUpdate = false;
-  mesh.updateMatrix();
-  mesh.userData.name = userData.name;
-  mesh.userData.info = userData.info;
+  if (!metal) { g.fillStyle = '#d9d5cb'; g.fillRect(0, 0, W, H); g.strokeStyle = '#a89f8d'; g.lineWidth = 8; g.strokeRect(8, 8, W - 16, H - 16); }
+  else { g.strokeStyle = '#2c2a27'; g.lineWidth = 7; g.strokeRect(4, 4, W - 8, H - 8); }
+  g.textAlign = 'center'; g.textBaseline = 'middle'; g.direction = 'rtl'; g.fillStyle = metal ? '#1f1e1c' : '#4d5156';
+  g.font = `700 ${Math.round(H * (metal ? 0.66 : 0.56))}px "Amiri","Reem Kufi","Noto Naskh Arabic","Geeza Pro","Arabic Typesetting",serif`;
+  g.fillText(s.text, W / 2, H * 0.52, W * 0.9);
+  const tex = new T.CanvasTexture(c);
+  tex.colorSpace = T.SRGBColorSpace; tex.anisotropy = 4;
+  const mat = new T.MeshStandardMaterial({ map: tex, roughness: 0.6, metalness: 0, emissiveMap: tex, emissive: new T.Color(0xffd9a0), emissiveIntensity: 0, alphaTest: metal ? 0.4 : 0, side: metal ? T.DoubleSide : T.FrontSide, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 });
+  const geo = new T.PlaneGeometry(s.w, s.h), mesh = new T.Mesh(geo, mat);
+  mesh.position.set(origin[0] + s.at[0], origin[1] + s.at[1], origin[2] + s.at[2]);
+  mesh.rotation.y = Math.atan2(s.n[0], s.n[2]);
+  mesh.receiveShadow = true; mesh.visible = false; mesh.matrixAutoUpdate = false; mesh.updateMatrix();
   return { mesh, mat, tex, geo };
 }
 
-// ---- Main browser initialization
-
 export async function initAzharUniv(w, getMarks, prepData) {
   const { T, S, U, cam, phone, mons, gy, dirty } = w;
-  while (!getMarks || !getMarks()) {
-    await new Promise((r) => setTimeout(r, 120));
+  while (!getMarks || !getMarks()) await new Promise((r) => setTimeout(r, 120));
+  const { mat } = getMarks(), data = prepData || prepAzharUniv({ BL: w.BL }), built = buildAzharGeos(data, T), items = [], boards = [];
+  for (const k in built) {
+    const e = built[k], m = e.meta, o = [m.cx, typeof gy === 'function' ? gy(m.cx, m.cy) : 0, -m.cy];
+    const add = (geo, on) => {
+      const q = new T.Mesh(geo, mat);
+      q.position.set(...o); q.castShadow = q.receiveShadow = true; q.renderOrder = 21; q.visible = on; q.userData.name = m.name; q.matrixAutoUpdate = false; q.updateMatrix();
+      S.add(q); if (mons) mons.push(q);
+      return q;
+    };
+    const far = add(e.far, true), near = add(e.near, false), signs = [];
+    for (const s of e.signs) { const b = signMesh(T, s, o); if (b) { b.mesh.userData.name = m.name; S.add(b.mesh); signs.push(b.mesh); boards.push(b); } }
+    items.push({ x: o[0], z: o[2], r: m.r, far, near, signs, on: false });
   }
-  const { mat } = getMarks();
-  const data = prepData || prepAzharUniv({ BL: w.BL });
-  const built = buildAzharGeos(data, T);
-
-  const items = [];
-  const plaqueRecords = [];
-  const meshes = [];
-
-  for (const key of ['univ', 'mashiakha']) {
-    const entry = built[key];
-    const m = entry.meta;
-    const g0 = typeof gy === 'function' ? gy(m.cx, m.cy) : 0;
-    const origin = [m.cx, g0, -m.cy];
-    const ud = { name: m.name, info: m.info };
-
-    const farMesh = new T.Mesh(entry.far, mat);
-    farMesh.position.set(origin[0], origin[1], origin[2]);
-    farMesh.castShadow = true;
-    farMesh.receiveShadow = true;
-    farMesh.renderOrder = 21;
-    farMesh.userData.name = ud.name;
-    farMesh.userData.info = ud.info;
-    farMesh.matrixAutoUpdate = false;
-    farMesh.updateMatrix();
-    S.add(farMesh);
-    if (mons) mons.push(farMesh);
-
-    const nearMesh = new T.Mesh(entry.near, mat);
-    nearMesh.position.set(origin[0], origin[1], origin[2]);
-    nearMesh.castShadow = true;
-    nearMesh.receiveShadow = true;
-    nearMesh.renderOrder = 21;
-    nearMesh.userData.name = ud.name;
-    nearMesh.userData.info = ud.info;
-    nearMesh.visible = false;
-    nearMesh.matrixAutoUpdate = false;
-    nearMesh.updateMatrix();
-    S.add(nearMesh);
-    if (mons) mons.push(nearMesh);
-
-    meshes.push(farMesh, nearMesh);
-
-    const plaques = [];
-    for (const desc of entry.plaques) {
-      const rec = createPlaqueMesh(T, desc, origin, ud);
-      if (rec) {
-        S.add(rec.mesh);
-        plaques.push(rec.mesh);
-        plaqueRecords.push(rec);
-        meshes.push(rec.mesh);
-      }
-    }
-
-    items.push({
-      x: origin[0],
-      z: origin[2],
-      r: m.r,
-      far: farMesh,
-      near: nearMesh,
-      plaques,
-      isNear: false,
-    });
-  }
-
-  const NR = phone ? 380 : 620;
-  const HYS = 28;
-  const NR_IN = NR - HYS * 0.5;
-  const NR_OUT = NR + HYS * 0.5;
-  const PLAQUE_D = NR * 0.72;
-  let lastNight = -1;
-
+  const NR = phone ? 300 : 560;
+  let night = -1;
   const frame = () => {
     const p = cam.position;
-    let changed = false;
-    for (let i = 0; i < items.length; i++) {
-      const it = items[i];
-      const dx = p.x - it.x;
-      const dz = p.z - it.z;
-      const dy = p.y > 60 ? (p.y - 60) * 0.8 : 0;
-      const d = Math.hypot(dx, dz, dy) - it.r;
-      const nextNear = it.isNear ? d < NR_OUT : d < NR_IN;
-      if (nextNear !== it.isNear) {
-        it.isNear = nextNear;
-        it.near.visible = nextNear;
-        it.far.visible = !nextNear;
-        changed = true;
-      }
-      const showPlaque = it.isNear && d < PLAQUE_D;
-      for (let k = 0; k < it.plaques.length; k++) {
-        if (it.plaques[k].visible !== showPlaque) {
-          it.plaques[k].visible = showPlaque;
-          changed = true;
-        }
-      }
+    let ch = false;
+    for (const it of items) {
+      const d = Math.hypot(p.x - it.x, p.z - it.z, p.y > 60 ? (p.y - 60) * 0.8 : 0) - it.r, on = d < NR + (it.on ? 14 : -14);
+      if (on === it.on) continue;
+      it.on = it.near.visible = on; it.far.visible = !on; ch = true;
+      for (const s of it.signs) s.visible = on;
     }
     const nt = U?.uNight?.value || 0;
-    if (Math.abs(nt - lastNight) > 0.005) {
-      lastNight = nt;
-      const em = 0.04 + nt * 0.45;
-      for (let i = 0; i < plaqueRecords.length; i++) {
-        plaqueRecords[i].mat.emissiveIntensity = em;
-      }
-    }
-    if (changed && typeof dirty === 'function') dirty();
+    if (Math.abs(nt - night) > 0.005) { night = nt; for (const b of boards) b.mat.emissiveIntensity = nt * 0.4; }
+    if (ch && typeof dirty === 'function') dirty();
   };
-
   const dispose = () => {
-    for (const it of items) {
-      S.remove(it.far);
-      S.remove(it.near);
-      it.far.geometry.dispose();
-      it.near.geometry.dispose();
-      if (mons) {
-        let idx = mons.indexOf(it.far);
-        if (idx >= 0) mons.splice(idx, 1);
-        idx = mons.indexOf(it.near);
-        if (idx >= 0) mons.splice(idx, 1);
-      }
-    }
-    for (const rec of plaqueRecords) {
-      S.remove(rec.mesh);
-      rec.geo.dispose();
-      rec.mat.dispose();
-      rec.tex.dispose();
-    }
+    for (const it of items) for (const q of [it.far, it.near]) { S.remove(q); q.geometry.dispose(); const i = mons ? mons.indexOf(q) : -1; if (i >= 0) mons.splice(i, 1); }
+    for (const b of boards) { S.remove(b.mesh); b.geo.dispose(); b.mat.dispose(); b.tex.dispose(); }
   };
-
   frame();
   if (typeof dirty === 'function') dirty();
-  return { frame, meshes, dispose };
+  return { frame, meshes: [...items.flatMap((i) => [i.far, i.near]), ...boards.map((b) => b.mesh)], dispose };
 }
