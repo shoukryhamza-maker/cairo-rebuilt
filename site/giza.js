@@ -8,7 +8,12 @@ if(w.gem)await w.gem.prep(ground,s2,b2,L);
 // ---- height of the ground, on the same triangles the desert mesh uses
 const [tx,ty,TR,TW,TH]=ground[0],HT=Int16Array.from(ground[1]);
 const [ex,ey,ER,EW,EH]=east[0],ET=Int16Array.from(east[1]),cell=(H,W,i,j,u,v)=>{const k=j*W+i,A=H[k],D=H[k+W+1];return(u>v?A+(H[k+1]-A)*u+(D-H[k+1])*v:A+(H[k+W]-A)*v+(D-H[k+W])*u)/10};
-w.setGround((x,y)=>{if(PL.has(x,y))return PL.at(x,y);if(x>ex&&y<ey+ER*(EH-1)){const a=(x-ex)/ER,b=(y-ey)/ER;if(a>=0&&b>=0&&a<EW-1&&b<EH-1)return cell(ET,EW,a|0,b|0,a-(a|0),b-(b|0));return 0}const a=(x-tx)/TR,b=(y-ty)/TR;if(a<0||b<0||a>=TW-1||b>=TH-1)return 0;const i=a|0,j=b|0,u=a-i,v=b-j,k=j*TW+i,A=HT[k],D=HT[k+TW+1];return(u>v?A+(HT[k+1]-A)*u+(D-HT[k+1])*v:A+(HT[k+TW]-A)*v+(D-HT[k+TW])*u)/10});
+const [px0,py0,PR,PNX,PNY]=PL.D.g,px1=px0+PNX*PR,py1=py0+PNY*PR,ex1=ex+ER*(EW-1),ey1=ey+ER*(EH-1);
+const exact=(x,y)=>{if(PL.has(x,y))return PL.at(x,y);if(x>ex&&y<ey1){const a=(x-ex)/ER,b=(y-ey)/ER;if(a>=0&&b>=0&&a<EW-1&&b<EH-1)return cell(ET,EW,a|0,b|0,a-(a|0),b-(b|0));return 0}const a=(x-tx)/TR,b=(y-ty)/TR;if(a<0||b<0||a>=TW-1||b>=TH-1)return 0;const i=a|0,j=b|0,u=a-i,v=b-j,k=j*TW+i,A=HT[k],D=HT[k+TW+1];return(u>v?A+(HT[k+1]-A)*u+(D-HT[k+1])*v:A+(HT[k+TW]-A)*v+(D-HT[k+TW])*u)/10};
+const sm01=t=>t<=0?0:t>=1?1:t*t*(3-2*t),bl=(H,W,Hr,x0,y0,R,x,y)=>{const a=(x-x0)/R,b=(y-y0)/R;if(a<0||b<0||a>=W-1||b>=Hr-1)return 0;const i=a|0,j=b|0,u=a-i,v=b-j,k=j*W+i;return((H[k]*(1-u)+H[k+1]*u)*(1-v)+(H[k+W]*(1-u)+H[k+W+1]*u)*v)/10};
+const gyRaw=(x,y)=>{const hT=bl(HT,TW,TH,tx,ty,TR,x,y),dE=Math.min(x-ex,ex1-x,y-ey,ey1-y),wE=sm01(dE/12),h0=wE>0?hT+(bl(ET,EW,EH,ex,ey,ER,x,y)-hT)*wE:hT,dP=Math.min(x-px0,px1-x,y-py0,py1-y),wP=sm01(dP/12);return wP>0?h0+(PL.at(x,y)-h0)*wP:h0};
+const gySmooth=(x,y)=>(gyRaw(x+1.5,y)+gyRaw(x-1.5,y)+gyRaw(x,y+1.5)+gyRaw(x,y-1.5))*.25;
+w.setGround(exact,gySmooth);
 const gy=w.gy;
 for(const k of['outer','land','nile','green','pond','prom','rail'])if(L[k][0].length)w.flatFor(k,L[k]);
 w.bank(L.bank[0]);w.addLand(L.bank[0]);await rest();

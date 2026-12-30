@@ -19,7 +19,7 @@ import {WALL,GL_BAY,fpar,typeOf,hi} from './facade.js';
 import {initWear} from './wear.js';
 import {initPost,unfilm,SKY_OUT,SKY_END} from './post.js';
 import {initSound,prayerTimes} from './sound.js';
-import {bridgeSolids} from './solid.js';
+import {bridgeSolids,buildingSDF} from './solid.js';
 import {initBridges} from './bridges.js';
 import {initCats} from './cats.js';
 import {initLight} from './light.js';
@@ -77,7 +77,7 @@ const shade=(m,vh,vb,fh,fb,fe='')=>{m.onBeforeCompile=s=>{Object.assign(s.unifor
  m.customProgramCacheKey=()=>vh+vb+fh+fb+fe;return m};
 const wp='vP=(modelMatrix*vec4(transformed,1.)).xyz;';
 // ---- ground, drawn in order so layers never flicker
-let ground=null;const gy=(x,y)=>ground?ground(x,y):0;
+let ground=null,groundSmooth=null;const gy=(x,y)=>ground?ground(x,y):0,gySmooth=(x,y)=>groundSmooth?groundSmooth(x,y):gy(x,y);
 // what lies beyond the haze is not drawn at all: r is how far it is worth drawing, s its own size
 const nearSet=[],nearAdd=(m,r)=>{const g=m.geometry;if(!g.boundingSphere)g.computeBoundingSphere();const c=g.boundingSphere.center,s=g.boundingSphere.radius;nearSet.push({m,r:r+s,s,x:c.x+m.position.x,z:c.z+m.position.z});return m},fogged=m=>nearAdd(m,1e9);
 let ord=1;const FL={};const flatGeo=(k,g,lift)=>{const f=FL[k],m=new T.Mesh(g,lift?f.hill||(f.hill=f.make(true)):f.mat);m.renderOrder=f.ord;m.receiveShadow=true;S.add(m);return m};
@@ -123,6 +123,7 @@ const meshes=[],drop=t=>{for(const b of t.list)WL.delete(b);S.remove(t.m);t.m.ge
 await breath();for(let i=0;i<BL.length;i++)reg(i);
 const inRing=(r,x,y)=>{let c=false;for(let i=0,j=r.length-2;i<r.length;j=i,i+=2)if((r[i+1]>y)!==(r[j+1]>y)&&x<(r[j]-r[i])*(y-r[i+1])/(r[j+1]-r[i+1])+r[i])c=!c;return c};
 const inBuilding=(x,y,not=-1)=>{const a=grid.get(gk(Math.floor(x/GRID)+2000,Math.floor(y/GRID)+2000));if(!a)return-1;for(const b of a){const o=b*4;if(b!==not&&x>box[o]&&y>box[o+1]&&x<box[o+2]&&y<box[o+3]&&inRing(BL[b][4][0],x*10,y*10)&&!BL[b][4].slice(1).some(h=>inRing(h,x*10,y*10)))return b}return-1};
+const sdfData={BL,box,grid,gk,GRID},sdf=(x,y,r,out)=>buildingSDF(x,y,r,sdfData,out);
 // what each wall faces: 0 a street, 1 a narrow gap or courtyard, 2 the house next door
 const WL=new Map(),walls=b=>{let o=WL.get(b);if(o)return o;const rings=BL[b][4],bay=fpar(BL[b][5],b*73%256)[0];o=rings.map((r,ri)=>{const n=r.length/2,w=new Uint8Array(n*3);for(let i=0;i<n;i++){const j=(i+1)%n,X=r[i*2]/10,Y=r[i*2+1]/10,dx=r[j*2]/10-X,dy=r[j*2+1]/10-Y,l=Math.hypot(dx,dy)||.01,nx=dy/l,ny=-dx/l;let a=0,c=0;
   if(l>=1.7)for(const t of[.22,.5,.78]){const x=X+dx*t,y=Y+dy*t;if(inBuilding(x+nx*.6,y+ny*.6,b)>=0)a++;else if(inBuilding(x+nx*2.3,y+ny*2.3,b)>=0)c++}
@@ -256,7 +257,9 @@ const birdStep=dt=>{const b=bird,B=b.B,m=b.me,sat=B.perch;b.step(dt,wings());b.p
  if(swoop){swoop.t+=dt;const t=Math.min(1,swoop.t/1.4),e=ease(t),q=cam.quaternion.clone(),p=cam.position.clone();cam.position.lerpVectors(swoop.p,p,e);cam.quaternion.slerpQuaternions(swoop.q,q,Math.min(1,e*1.15));cam.updateMatrixWorld();if(t>=1)swoop=null}
  // what the city is drawn around: the ground a little ahead, further ahead the higher you are
  const h=Math.max(0,b.p.y-gy(b.p.x,-b.p.z)),d=clamp(h*1.1,6,420),x=b.p.x+Math.sin(m.a)*d,z=b.p.z+Math.cos(m.a)*d,k=Math.hypot(x-F.x,z-F.z)<700?1-Math.exp(-1.6*dt):1;F.x+=(x-F.x)*k;F.z+=(z-F.z)*k;F.y=gy(F.x,-F.z);ctl.target.copy(F);dirty=3};
-const rideStep=dt=>{moto.step(dt,inputs());moto.pose();moto.camera(dt);moto.sound.tick();ui.tick(moto.me,moto.B);const m=moto.me;
+let rEdge=0,rQuiet=0,rTipAt=0;
+const rideStep=dt=>{moto.step(dt,inputs());moto.pose();moto.camera(dt);moto.sound.tick();ui.tick(moto.me,moto.B);const m=moto.me,bE=!!moto.B.edge,bQ=!!moto.B.quiet,tn=performance.now();
+ if(bE&&!rEdge&&tn-rTipAt>6000){$('tip').textContent='The mapped city ends here.';rTipAt=tn}else if(bQ&&!rQuiet&&tn-rTipAt>6000){$('tip').textContent='Quiet grounds — explore on foot, by map, or from the air.';rTipAt=tn}rEdge=bE;rQuiet=bQ;
  if(swoop){swoop.t+=dt;const t=Math.min(1,swoop.t/1.5),e=ease(t),q=cam.quaternion.clone(),p=cam.position.clone();cam.position.lerpVectors(swoop.p,p,e);cam.quaternion.slerpQuaternions(swoop.q,q,Math.min(1,e*1.15));cam.updateMatrixWorld();if(t>=1)swoop=null}
  const h=U.uHL.value,sx=Math.sin(m.a),cz=Math.cos(m.a);h.set(m.x+sx*.62,m.z+.88,-m.y+cz*.62,U.uNight.value>.12?U.uNight.value*3.2:0);const st=moto.B.steer*-.25,a=m.a+st;U.uHD.value.set(Math.sin(a),-.11+moto.B.pitch*.9,Math.cos(a)).normalize();const d=18+Math.max(0,m.v)*1.4;{const fx=m.x+sx*d,fz=-m.y+cz*d,k=Math.hypot(fx-F.x,fz-F.z)<130?1-Math.exp(-1.7*dt):1;F.set(F.x+(fx-F.x)*k,m.z,F.z+(fz-F.z)*k)}};/*F.lerp*/
 // ---- taps
@@ -297,10 +300,10 @@ harb.start({...lmW,shiny},()=>marks,BL).then(h=>{onF.push(h.frame);envAt=0}).cat
 initRamses(lmW,()=>marks,ram).then(r=>{onF.push(r.frame);dirty=3;shR=0}).catch(e=>console.error(e));
 initAzharUniv(lmW,()=>marks,azU).then(a=>{onF.push(a.frame);dirty=3;shR=0}).catch(e=>console.error(e));
 initCairoUniv(lmW,()=>marks).then(c=>{onF.push(c.frame);shR=0;dirty=3}).catch(e=>console.error(e));
-initMoto({BR:BS,get,S,U,cam,shade,phone:touch,gy,life,inBuilding,onLand,BL,baseZ:b=>BASE[b]||0}).then(m=>{moto=m;for(const q of m.mats){q.envMapIntensity=1;shiny.push(q)}envAt=0;if(wantRide)startRide();return breath()}).then(()=>{bird=initBird({BR:BS,S,U,cam,shade,phone:touch,gy,inBuilding,onLand,BL,baseZ:b=>BASE[b]||0,mons,spires,pyramids:()=>giza&&giza.PYR||[],muted:()=>!moto.sound.on});for(const q of bird.mats){q.envMapIntensity=1;shiny.push(q)}envAt=0;$('mbird').disabled=$('gbird').disabled=false;if(ui.wantBird){ui.wantBird=0;startBird()}}).catch(e=>{console.error(e);$('ride').disabled=true});
+initMoto({BR:BS,get,S,U,cam,shade,phone:touch,gy,gySmooth,life,inBuilding,sdf,onLand,BL,baseZ:b=>BASE[b]||0}).then(m=>{moto=m;for(const q of m.mats){q.envMapIntensity=1;shiny.push(q)}envAt=0;if(wantRide)startRide();return breath()}).then(()=>{bird=initBird({BR:BS,S,U,cam,shade,phone:touch,gy,inBuilding,sdf,onLand,BL,baseZ:b=>BASE[b]||0,mons,spires,pyramids:()=>giza&&giza.PYR||[],muted:()=>!moto.sound.on});for(const q of bird.mats){q.envMapIntensity=1;shiny.push(q)}envAt=0;$('mbird').disabled=$('gbird').disabled=false;if(ui.wantBird){ui.wantBird=0;startBird()}}).catch(e=>{console.error(e);$('ride').disabled=true});
 onF.push(initSound({cam,life,gy,inBuilding,onLand,phone:touch,moto:()=>moto,riding:()=>riding}).frame);
 const gem=initGem({...lmW,world,life,trees:typeof treeD==='undefined'?null:treeD,onFrame:f=>onF.push(f),solid:b=>{BL.push(b);reg(BL.length-1)},mats:(...a)=>{for(const m of a){m.envMapIntensity=.9;shiny.push(m)}envAt=0}});
-let more=true;setTimeout(()=>loadGiza({gem,world,changed:()=>{shR=0;dirty=3},cam,phone,T,S,U,get,rest,shade,wp,mergeGeometries,mons,gy,life,flatFor:(k,l)=>{flatFor(k,l);if(k==='green')TRS.lawns(l)},flatGeo,bank,bridges,domes,trees,setGround:f=>ground=f,addLand:r=>land.push(...r),onFrame:f=>onF.push(f),near:nearAdd,fogged,
+let more=true;setTimeout(()=>loadGiza({gem,world,changed:()=>{shR=0;dirty=3},cam,phone,T,S,U,get,rest,shade,wp,mergeGeometries,mons,gy,life,flatFor:(k,l)=>{flatFor(k,l);if(k==='green')TRS.lawns(l)},flatGeo,bank,bridges,domes,trees,setGround:(f,sm)=>{ground=f;groundSmooth=sm||null;for(let bi=0;bi<BL.length;bi++){const r=BL[bi][4][0];if(!r||r.length<2)continue;let lo=1e9;for(let i=0;i<r.length;i+=2)lo=Math.min(lo,gy(r[i]/10,r[i+1]/10));if(lo<1e8&&Math.abs(lo-BASE[bi])>.05)BASE[bi]=lo}},addLand:r=>land.push(...r),onFrame:f=>onF.push(f),near:nearAdd,fogged,
  addSolid:b=>{BL.push(b);reg(BL.length-1)},addBuildings:list=>{filterCairoUniv(list);for(const b of list){BL.push(b);reg(BL.length-1)}tick=0}}).then(g=>{giza=g;tick=0;note();shR=0;dirty=3;g.rest(()=>{note();tick=0}).then(()=>{more=false;joinLayers();note();if($('tip').textContent===tipMore)$('tip').textContent=tipFly}).catch(e=>console.error(e));if(!riding&&!flying&&!want)$('tip').textContent=tipMore;if(want){$('tip').textContent=riding||flying?'':tipFly;go(want)}}).catch(e=>{console.error(e);if(want){want=null;$('tip').textContent='The pyramids could not load. Reload to try again.'}}),900);
 // first pictures: see warm.js. Browsers that cannot prepare surfaces in the background get them piece by piece instead
 if(!/[?&]debug/.test(location.search))R.debug.checkShaderErrors=false;// asking for errors makes the page stand still until each surface is done

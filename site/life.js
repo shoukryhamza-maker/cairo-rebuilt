@@ -1,6 +1,6 @@
 import {rg,ri} from './lod.js';
 import {keepAlpha} from './post.js';
-import {crash} from './solid.js';
+import {crash,roundedOBBSDF} from './solid.js';
 import {deal,may,spotDim,initVehicles} from './vehicles.js';
 import {slot,weave,rebase,paddle,deckFit} from './riders.js';
 import {hi,floors,balcony,opening,hasAC,shutter,closedIn,isShop,signOf} from './facade.js';
@@ -35,7 +35,7 @@ function at(e,s){let lo=1,hi=e.cum.length-1;while(lo<hi){const m=lo+hi>>1;e.cum[
 const nearEdges=(x,y,r,ok)=>{const s=new Set();for(let i=Math.floor((x-r)/EC);i<=Math.floor((x+r)/EC);i++)for(let j=Math.floor((y-r)/EC);j<=Math.floor((y+r)/EC);j++)for(const k of eg.get(ek(i,j))||[])if(ok(E[k]))s.add(k);return[...s]};
 const project=(e,x,y)=>{let b=null;for(let i=1;i<e.p.length;i++){const A=e.p[i-1],C=e.p[i],dx=C[0]-A[0],dy=C[1]-A[1],l=dx*dx+dy*dy||1,t=Math.max(0,Math.min(1,((x-A[0])*dx+(y-A[1])*dy)/l)),d=Math.hypot(A[0]+dx*t-x,A[1]+dy*t-y);if(!b||d<b.d)b={d,z:A[2]+(C[2]-A[2])*t,s:e.cum[i-1]+Math.sqrt(l)*t}}return b};
 const nearestStreet=(x,y)=>{for(const r of[60,200,600,2500]){let b=null;for(const k of nearEdges(x,y,r,e=>e.c<3&&!e.br&&(e.c<2||e.w<14))){const p=project(E[k],x,y);if(!b||p.d<b.d)b={...p,k}}if(b&&b.d<r){const e=E[b.k],q=at(e,b.s);for(const o of[0,.6,-.6,1.5,-1.5]){const X=q[0]-q[4]*o,Y=q[1]+q[3]*o;if(inBuilding(X,Y)<0&&onLand(X,Y))return{x:X,y:Y,dx:q[3],dy:q[4]}}}}return{x:-500,y:-500,dx:0,dy:1}};
-const deck=(x,y,now)=>w.bridges.deck(x,y,now,gy(x,y));
+const deck=(x,y,now,onBridge=false)=>w.bridges.deck(x,y,now,gy(x,y),onBridge);
 // ---- people
 const NP=phone?286:720;
 const human=mergeGeometries([part(SP(.105,10,8),0,0,1.60,.0,1,1.18,1.05),part(SP(.118,10,8),1,0,1.63,-.018,1,1.1,1),part(CY(.05,.06,.1),0,0,1.47),part(CY(.2,.165,.56,9),2,0,1.17,0,1,1,.62),part(SP(.2,9,5),2,0,1.43,0,1,.36,.62),part(CY(.165,.17,.2,9),6,0,.86,0,1,1,.68),
@@ -224,7 +224,8 @@ const H1=new Map(),H2=new Map(),hk=(x,y,c)=>Math.floor(x/c)*65536+Math.floor(y/c
 const inCar=(o,X,Y,m)=>{const dx=X-o.px,dy=Y-o.py,s=Math.sin(o.a),c=-Math.cos(o.a),f=dx*s+dy*c,l=dx*c-dy*s;return Math.abs(f)<(o.hl||2.2)+m&&Math.abs(l)<(o.hw||.88)+m};
 const solid=(X,Y,m,z)=>clut.hit(X,Y,m,z)||!!(w.trees&&w.trees.solid(X,Y,m))||!!span(X,Y,z===undefined?gy(X,Y):z,m)||!!near(H2,X,Y,6,o=>inCar(o,X,Y,m)&&(z===undefined||Math.abs(o.pz-z)<3));
 // posts near a point, looked up in 6 m squares
-let PG=new Map(),PA=null,PN=0;const post=(X,Y,m)=>{if(PA!==posts||PN>posts.length){PA=posts;PN=0;PG=new Map()}for(;PN<posts.length;PN++){const p=posts[PN],k=hk(p[0],p[1],6),a=PG.get(k);a?a.push(p):PG.set(k,[p])}const r=m+1.4,i0=Math.floor((X-r)/6),i1=Math.floor((X+r)/6),j0=Math.floor((Y-r)/6),j1=Math.floor((Y+r)/6);for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const a=PG.get(i*65536+j);if(a)for(const p of a)if(Math.abs(p[0]-X)<p[2]+m&&Math.hypot(p[0]-X,p[1]-Y)<p[2]+m)return p}return null};
+let PG=new Map(),PA=null,PN=0;const syncPG=()=>{if(PA!==posts||PN>posts.length){PA=posts;PN=0;PG=new Map()}for(;PN<posts.length;PN++){const p=posts[PN],k=hk(p[0],p[1],6),a=PG.get(k);a?a.push(p):PG.set(k,[p])}};
+const post=(X,Y,m)=>{syncPG();const r=m+1.4,i0=Math.floor((X-r)/6),i1=Math.floor((X+r)/6),j0=Math.floor((Y-r)/6),j1=Math.floor((Y+r)/6);for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const a=PG.get(i*65536+j);if(a)for(const p of a)if(Math.abs(p[0]-X)<p[2]+m&&Math.hypot(p[0]-X,p[1]-Y)<p[2]+m)return p}return null};
 const place1=(o,k,e)=>{const q=at(e,o.s),t=offP(e,k,o,o.s)*o.sd;return[q[0]-q[4]*t,q[1]+q[3]*t,q]};
 const nextP=o=>{const e=E[o.e],end=o.d>0?e.p[e.p.length-1]:e.p[0],opt=(node.get(nk(end))||[]).filter(([k])=>k!==o.e&&okP(E[k]));if(!opt.length)return false;const [k,d]=pick(opt);o.e=k;o.d=d;o.s=d>0?0:E[k].len;
  let b=null;for(const sd of[1,-1]){o.sd=sd;const s0=o.s;o.s=Math.max(0,Math.min(E[k].len,s0+d*Math.min(4,E[k].len/2)));const p=place1(o,k,E[k]);o.s=s0;const D=Math.hypot(p[0]-o.px,p[1]-o.py);if(!b||D<b[0])b=[D,sd]}o.sd=Math.random()<.82?b[1]:-b[1];return true};
@@ -332,7 +333,24 @@ const petCat=(ray,max)=>{let b=null;for(const c of cats){V1.set(c.x,.25,-c.y);co
 // street clutter: wires, roofs, carts, parked bikes, rubbish, kerbs, posters
 S.remove(roofD);const clut=initClutter(w,{E,P,cats,at,nearEdges,project,crossRoad,roomAt,laneAt,flow,parks,side});
 // what a motorcycle would bump into: [away x, away y, soft]
-const solidAt=(x,y,r,z)=>{const p=post(x,y,r);if(p)return[x-p[0],y-p[1],0];const hd=w.trees&&w.trees.solid(x,y,r);if(hd)return hd;const cl=clut.push(x,y,r,z);if(cl)return cl;const bh=span(x,y,z,r);if(bh)return[bh[0],bh[1],0];const c=near(H2,x,y,6,o=>inCar(o,x,y,r)&&Math.abs(o.pz-z)<3);if(c){const s=Math.sin(c.a),k=-Math.cos(c.a),dx=x-c.px,dy=y-c.py,f=dx*s+dy*k,l=dx*k-dy*s;return Math.abs(f)/(c.hl||2.2)>Math.abs(l)/(c.hw||.88)?[s*Math.sign(f),k*Math.sign(f),0]:[k*Math.sign(l),-s*Math.sign(l),0]}const h=near(H1,x,y,2,o=>Math.hypot(o.px-x,o.py-y)<r+.18&&Math.abs((o.z??z)-z)<2);return h?[x-h.px,y-h.py,1]:null};
+const _vSdf={pen:0,nx:0,ny:0},_bp=[0,0,0],_cMap=new WeakMap();
+const solidAt=(x,y,r,z)=>{const p=post(x,y,r);if(p)return[x-p[0],y-p[1],0];const hd=w.trees&&w.trees.solid(x,y,r);if(hd)return hd;const cl=clut.push(x,y,r,z);if(cl)return cl;const bh=span(x,y,z,r);if(bh)return[bh[0],bh[1],0];let cp=0,cnx=0,cny=0;near(H2,x,y,6,o=>{if(Math.abs((o.pz??z)-z)>=3)return false;const d=roundedOBBSDF(x,y,r,o.px,o.py,o.a,o.hl||2.2,o.hw||.88,.24,_vSdf);if(d&&d.pen>cp){cp=d.pen;cnx=d.nx;cny=d.ny}return false});if(cp>0)return[cnx,cny,0];const h=near(H1,x,y,2,o=>Math.hypot(o.px-x,o.py-y)<r+.18&&Math.abs((o.z??z)-z)<2);return h?[x-h.px,y-h.py,1]:null};
+const contactsAt=(x,y,r,z,out=[])=>{let p0=0,nx0=0,ny0=0,s0=0,vx0=0,vy0=0,p1=0,nx1=0,ny1=0,s1=0,vx1=0,vy1=0;
+ const addC=(nx,ny,pen,soft=0,vx=0,vy=0)=>{if(!(pen>0))return;const l=Math.hypot(nx,ny);if(l<1e-6){nx=1;ny=0}else{nx/=l;ny/=l}if(pen>p0){p1=p0;nx1=nx0;ny1=ny0;s1=s0;vx1=vx0;vy1=vy0;p0=pen;nx0=nx;ny0=ny;s0=soft;vx0=vx;vy0=vy}else if(pen>p1){p1=pen;nx1=nx;ny1=ny;s1=soft;vx1=vx;vy1=vy}};
+ syncPG();const pr=r+1.4,i0=Math.floor((x-pr)/6),i1=Math.floor((x+pr)/6),j0=Math.floor((y-pr)/6),j1=Math.floor((y+pr)/6);
+ for(let i=i0;i<=i1;i++)for(let j=j0;j<=j1;j++){const a=PG.get(i*65536+j);if(a)for(let q=0;q<a.length;q++){const p=a[q],dx=x-p[0],dy=y-p[1],rm=p[2]+r,d2=dx*dx+dy*dy;if(d2<rm*rm){const d=Math.sqrt(d2);addC(d>1e-6?dx:1,d>1e-6?dy:0,rm-d,0,0,0)}}}
+ const hd=w.trees&&w.trees.solid(x,y,r);if(hd)addC(hd[0],hd[1],.08,hd[2]?1:0,0,0);
+ const cl=clut.push(x,y,r,z);if(cl)addC(cl[0],cl[1],.08,cl[2]?1:0,0,0);
+ const bh=w.bridges.hitPen(x,y,z,r,_bp);if(bh)addC(bh[0],bh[1],bh[2],0,0,0);
+ near(H2,x,y,6,o=>{if(Math.abs((o.pz??z)-z)>=3)return false;const d=roundedOBBSDF(x,y,r,o.px,o.py,o.a,o.hl||2.2,o.hw||.88,.24,_vSdf);if(d){const ov=o.pk?0:o.v||0;addC(d.nx,d.ny,d.pen,0,Math.sin(o.a)*ov,-Math.cos(o.a)*ov)}return false});
+ near(H1,x,y,2,o=>{if(Math.abs((o.z??z)-z)>=2)return false;const dx=x-o.px,dy=y-o.py,rm=r+.18,d2=dx*dx+dy*dy;if(d2<rm*rm){const d=Math.sqrt(d2);addC(d>1e-6?dx:1,d>1e-6?dy:0,rm-d,1,0,0)}return false});
+ if(z<1.5&&life.nile?.solidAt){const nl=life.nile.solidAt(x,y,r,z);if(nl)addC(nl[0],nl[1],.08,nl[2]?1:0,0,0)}
+ if(z<2.2&&life.gezira?.hit&&!(w.bridges&&w.bridges.deck(x,y,z+.2,-1e3,true)>-900)){const gz=life.gezira.hit(x,y,r);if(gz)addC(gz[0],gz[1],.08,gz[2]?1:0,0,0)}
+ let pool=_cMap.get(out);if(!pool){pool=[{nx:0,ny:0,pen:0,soft:0,vx:0,vy:0},{nx:0,ny:0,pen:0,soft:0,vx:0,vy:0}];_cMap.set(out,pool)}
+ let n=0;if(p0>0){const c=pool[0];c.nx=nx0;c.ny=ny0;c.pen=p0;c.soft=s0;c.vx=vx0;c.vy=vy0;out[0]=c;n=1}
+ if(p1>0){const c=pool[1];c.nx=nx1;c.ny=ny1;c.pen=p1;c.soft=s1;c.vx=vx1;c.vy=vy1;out[1]=c;n=2}
+ out.length=n;return out};
 w.night={lamp,glow,pool};
 w.fixed=TR;
-return w.life={clut,real,solidAt,get vehicles(){return vehicles},near:(x,y,r)=>nearEdges(x,y,r,()=>true),shiny:shinyM,addGiza,camels,update,show,nearestStreet,deck,petCat,crowd:v=>{share=v;boost=1.5},lighten(){light=Math.max(.4,light*.7);dF={x:1e9,y:1e9}},cats,P,K,folk,redo(){first=true;for(const o of[...P,...K])o.e=-1;for(const c of[...cats,...camels])c.x=1e6},dbg:{E,inCar,unseen,ramp,get R0(){return R0},get RV(){return RV},get RC(){return RC},get parked(){return parked},get posts(){return posts},w,okV,laneAt,flow,parks,side,project,nearEdges,near,roomAt,hitsWall,redetail(){const n=dF;dF={x:1e9,y:1e9};detail(n.x,n.y,150)}}}}
+const life={clut,real,solidAt,contactsAt,get vehicles(){return vehicles},near:(x,y,r)=>nearEdges(x,y,r,()=>true),shiny:shinyM,addGiza,camels,update,show,nearestStreet,deck,petCat,crowd:v=>{share=v;boost=1.5},lighten(){light=Math.max(.4,light*.7);dF={x:1e9,y:1e9}},cats,P,K,folk,redo(){first=true;for(const o of[...P,...K])o.e=-1;for(const c of[...cats,...camels])c.x=1e6},dbg:{E,inCar,unseen,ramp,get R0(){return R0},get RV(){return RV},get RC(){return RC},get parked(){return parked},get posts(){return posts},w,okV,laneAt,flow,parks,side,project,nearEdges,near,roomAt,hitsWall,redetail(){const n=dF;dF={x:1e9,y:1e9};detail(n.x,n.y,150)}}};
+return w.life=life}

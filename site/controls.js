@@ -11,7 +11,7 @@ const floor=()=>ground(target.x,-target.z);
 const off=(x,y,lim,out)=>{const t=Math.tan(cam.fov*Math.PI/360),h=Math.max(12,cam.position.y-floor()),nx=(x/innerWidth*2-1)*t*cam.aspect;
  const dir=ny=>d.set(nx,ny*t,-1).applyQuaternion(cam.quaternion);let ny=1-y/innerHeight*2;dir(ny);let s=-d.y/d.length(),ex=0;
  if(s<lim){let lo=-3,hi=ny;for(let i=0;i<18;i++){const m=(lo+hi)/2;dir(m);-d.y/d.length()<lim?hi=m:lo=m}ex=(ny-lo)*h*2.2/lim;dir(lo)}
- out.copy(d).multiplyScalar(h/Math.max(1e-4,-d.y));out.y=0;if(ex){const l=Math.hypot(out.x,out.z)||1;out.multiplyScalar((l+ex)/l)}return out};
+ const dy=Math.max(1e-4,-d.y);out.copy(d).multiplyScalar(h/dy);out.y=0;if(ex){const l=Math.hypot(out.x,out.z)||1;out.multiplyScalar((l+ex)/l)}else for(let i=0;i<3;i++){const g=ground(cam.position.x+out.x,-(cam.position.z+out.z));out.copy(d).multiplyScalar(Math.max(6,cam.position.y-g)/dy);out.y=0}return out};
 const look=()=>{if(cam.position.distanceToSquared(target)>1e-6)cam.lookAt(target);cam.updateMatrixWorld()};
 const slide=(x,z)=>{const g=floor(),X=clamp(target.x+x,BOX[0],BOX[1])-target.x,Z=clamp(target.z+z,BOX[2],BOX[3])-target.z;target.x+=X;target.z+=Z;const r=floor()-g;target.y+=r;cam.position.x+=X;cam.position.y+=r;cam.position.z+=Z;change()};
 const drag=(x0,y0,x1,y1)=>{off(x0,y0,.18,a);off(x1,y1,.18,b);a.sub(b);const m=cam.position.distanceTo(target)*1.2+80;a.clampLength(0,m);slide(a.x,a.z);return a};

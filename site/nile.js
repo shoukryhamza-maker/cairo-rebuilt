@@ -307,7 +307,7 @@ const streaks=()=>{const nt=U.uNight.value;if(nt<.03){stk.visible=false;return}c
 {const m=FL.nile.mat,o=m.onBeforeCompile;m.onBeforeCompile=s=>{o(s);s.fragmentShader=s.fragmentShader.replace('#include <emissivemap_fragment>','{float a=ns(vec2(vP.x*.021+ns(vP.xz*.01)*2.,vP.z*.0045+uTime*.004)),b=ns(vP.xz*.035+vec2(0.,uTime*.012));diffuseColor.rgb*=mix(vec3(.86,.88,.88),vec3(1.26,1.08,.86),smoothstep(.3,.75,a));gR=gR<0.?gR:gR+.10*smoothstep(.45,.75,b);}\n#include <emissivemap_fragment>')};m.customProgramCacheKey=()=>'nilewater'}
 // ---- bumping into things on the pavement, and the railing
 const onDeck=(x,y,z)=>!!w.bridges&&w.bridges.deck(x,y,z===undefined?gy(x,y)+.4:z+.2,-1e3)>-900;
-const near2=(x,y,r,z)=>{if(onDeck(x,y,z))return null;const q=near3(x,y,r);return q&&(onDeck(x+2.4,y,z)||onDeck(x-2.4,y,z)||onDeck(x,y+2.4,z)||onDeck(x,y-2.4,z))?null:q};
+const near2=(x,y,r,z)=>onDeck(x,y,z)||w.bridges?.low(x,y)?null:near3(x,y,r);
 const near3=(x,y,r)=>{const i0=Math.floor(x/8),j0=Math.floor(y/8);for(let i=i0-1;i<=i0+1;i++)for(let j=j0-1;j<=j0+1;j++){const a=sol.get(i*8192+j);if(a)for(let k=0;k<a.length;k+=3){const dx=x-a[k],dy=y-a[k+1];if(dx*dx+dy*dy<(r+a[k+2])**2)return[dx,dy,0]}}
  const q=cells.get(Math.floor(x/CS)*4096+Math.floor(y/CS));if(q)for(let e=0;e<q.seg.length;e+=2){const c=SH[q.seg[e]],i=q.seg[e+1];if(c.t[i]===NAT)continue;const ax=c.x[i],ay=c.y[i];if(Math.abs(x-ax)>9||Math.abs(y-ay)>9)continue;const bx=c.x[i+1]-ax,by=c.y[i+1]-ay,l=bx*bx+by*by||1,t=Math.max(0,Math.min(1,((x-ax)*bx+(y-ay)*by)/l)),dx=x-ax-bx*t,dy=y-ay-by*t;if(dx*dx+dy*dy<(r+.42)**2)return[-c.nx[i],-c.ny[i],0]}return null};
 if(life){const s0=life.solidAt;life.solidAt=(x,y,r,z)=>s0(x,y,r,z)||(z<1.5?near2(x,y,r,z):null)}
