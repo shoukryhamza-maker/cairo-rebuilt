@@ -38,7 +38,7 @@ export function initGround(w,X){
   // people gather in some corners and leave others empty
   for(const o of t.all){const u=o[0]/19,v=o[1]/19,i=Math.floor(u),j=Math.floor(v),f=u-i,g=v-j,a=f*f*(3-2*f),c=g*g*(3-2*g),h=(p,q)=>HS(p*3.1+7,q*5.3+1),k=(h(i,j)*(1-a)+h(i+1,j)*a)*(1-c)+(h(i,j+1)*(1-a)+h(i+1,j+1)*a)*c;o[3]*=.12+3.2*k*k*k}
   return t};
- const key=(i,j)=>(i+4000)*8192+j+4000,peek=(x,y)=>tiles.get(key(Math.floor(x/TS),Math.floor(y/TS))),main=(i,j)=>Math.abs(i*TS)<2330&&Math.abs(j*TS)<1600,make=(i,j)=>{const k=key(i,j);let t=tiles.get(k);if(!t||t.nb!==BL.length&&!main(i,j)){if(tiles.size>1500)for(const q of tiles.keys()){tiles.delete(q);if(tiles.size<1200)break}tiles.set(k,t=build(i,j));t.id=k;t.nb=BL.length}return t};
+ const key=(i,j)=>(i+4000)*8192+j+4000,peek=(x,y)=>tiles.get(key(Math.floor(x/TS),Math.floor(y/TS))),main=(i,j)=>Math.abs(i*TS)<2330&&Math.abs(j*TS)<1600,make=(i,j)=>{const k=key(i,j);let t=tiles.get(k);const st=w.blStamp?w.blStamp((i+.5)*TS,(j+.5)*TS,TS):BL.length;if(!t||t.nb!==st&&!main(i,j)){if(tiles.size>1500)for(const q of tiles.keys()){tiles.delete(q);if(tiles.size<1200)break}tiles.set(k,t=build(i,j));t.id=k;t.nb=st}return t};
  const bits=(x,y,t=peek(x,y))=>t?t.b[(Math.floor(y/C)-Math.floor(y/TS)*TS/C+MG)*N+Math.floor(x/C)-Math.floor(x/TS)*TS/C+MG]:-1;
  // is a point on a carriageway? the map answers, and next to the kerb the street itself does
  const road=(x,y)=>{const t=peek(x,y);if(!t)return false;const v=bits(x,y,t);if(v&ROAD)return true;if(!(v&KERB))return false;for(const k of t.es){const e=E[k],o=off(e,x,y);if(o[0]<e.nd[o[1]>0?0:1])return true}return false};

@@ -149,7 +149,15 @@ const hung=new Map(),took=new Set(),hang=i=>{if(hung.has(i))return hung.get(i);c
 const setA=(m,k,i,a,f=1)=>m.A[k].setXYZ(i,a[0]*f,a[1]*f,a[2]*f);
 let dF={x:1e9,y:1e9},parked=[],posts=[];
 const crossRoad=(X,Y,k,m,es)=>{for(const j of es)if(j!==k){const e=E[j],p=project(e,X,Y);if(p.d<e.w/2+m)return true}return false};
-let pend=false,pbt=-1,pat=0;const detail=(x,y,R)=>{pend=false;pbt=w.built();pat=performance.now();dF={x,y};parked=[];posts=[];for(const [a,on] of TR)if(on()){for(let i=0;i<a.length;i+=3){const X=a[i]/10-x,Y=a[i+1]/10-y;if(X<R&&X>-R&&Y<R&&Y>-R)posts.push([X+x,Y+y,a.r?a.r[i/3]:.2])}}if(w.tahrir)for(const p of w.tahrir.posts)if(Math.abs(p[0]-x)<R&&Math.abs(p[1]-y)<R)posts.push(p);const sgn=sg.filter(s=>Math.hypot(s[0]/10-x,s[1]/10-y)<R*1.1);let nI=0,nC=0,nK=0,nH=0,nF=0,nS=0,nU=0,nB=0,na=0,nr=0,nw=0,np=0,nl=0;const mine=new Set();for(const s of sgn){const q=hang(sg.indexOf(s));if(q)mine.add(q.id)}const seen=new Set(),list=[];
+let pend=false,pbt=-1,pat=0,dStage=0,dJob=null;const detailStep=st=>{const j=dJob;if(!j){dStage=0;return}
+ if(st===1){const{x,y,R,list,mine,posts:ps,parked:pk,nw,nB,nI,nC,nU,na}=j;
+  w.stores.fill({x,y,R,list,mine,hang,sg,posts:ps,parked:pk,nearEdges,project,E,over:[[awn,nw],[brd,nB]],bal:[[awn,nw],[brd,nB],[balI,nI],[balC,nC],[lau,nU],[acm,na]],redo:()=>{dF={x:1e9,y:1e9}}});
+  for(const m of[awn,brd,balI,balC,lau,acm])m.instanceMatrix.needsUpdate=true;
+  const ns=sg.map((s,i)=>[Math.hypot(s[0]/10-x,s[1]/10-y),i]).filter(s=>s[0]<R*1.1).sort((a,b)=>a[0]-b[0]).slice(0,NS);
+  pool.forEach((m,i)=>{const q=ns[i];m.visible=!!q;if(!q)return;const s=sg[q[1]];if(m.userData.i!==q[1]){m.userData.i=q[1];m.material.map=m.material.emissiveMap=sign(q[1]);m.material.needsUpdate=true}const o=hang(q[1]);if(o&&o.hide||w.khan?.near(s[0]/10,s[1]/10,3.5)){m.visible=false;return}if(o){m.scale.set(o.w/3.3,o.h/.82,1);m.position.set(o.x,o.z,-o.y);m.rotation.y=o.a}else{m.scale.set(1,1,1);m.position.set(s[0]/10+s[2]/100*.14,3.75+gy(s[0]/10,s[1]/10),-(s[1]/10+s[3]/100*.14));m.rotation.y=Math.atan2(s[2]/100,-s[3]/100)}});
+  dStage=2}
+ else if(st===2){clut.fill(j.x,j.y,j.R,{list:j.list,es:j.es,parked:j.parked,posts:j.posts});folk.refresh(j.x,j.y,j.R);dStage=0;dJob=null}};
+const detail=(x,y,R,sync)=>{pend=false;pbt=w.built();pat=performance.now();dF={x,y};parked=[];posts=[];for(const [a,on] of TR)if(on()){for(let i=0;i<a.length;i+=3){const X=a[i]/10-x,Y=a[i+1]/10-y;if(X<R&&X>-R&&Y<R&&Y>-R)posts.push([X+x,Y+y,a.r?a.r[i/3]:.2])}}if(w.tahrir)for(const p of w.tahrir.posts)if(Math.abs(p[0]-x)<R&&Math.abs(p[1]-y)<R)posts.push(p);const sgn=sg.filter(s=>Math.hypot(s[0]/10-x,s[1]/10-y)<R*1.1);let nI=0,nC=0,nK=0,nH=0,nF=0,nS=0,nU=0,nB=0,na=0,nr=0,nw=0,np=0,nl=0;const mine=new Set();for(const s of sgn){const q=hang(sg.indexOf(s));if(q)mine.add(q.id)}const seen=new Set(),list=[];
  for(let i=Math.floor((x-R)/GRID);i<=Math.floor((x+R)/GRID);i++)for(let j=Math.floor((y-R)/GRID);j<=Math.floor((y+R)/GRID);j++)for(const b of grid.get(gk(i+2000,j+2000))||[])if(!seen.has(b)){seen.add(b);const o=b*4,d=Math.hypot((box[o]+box[o+2])/2-x,(box[o+1]+box[o+3])/2-y);if(d<R)list.push([d,b])}
  list.sort((a,b)=>a[0]-b[0]);
  for(const [list_d,b] of list){const [h,,,,rg,st]=BL[b],H=h/10,y0=base(b),r=rg[0],n=r.length/2;if(st===4||st===9||BL[b][2]==='Cairo Tower')continue;if(!w.ready(b)){pend=true;continue}seed=b;
@@ -183,12 +191,8 @@ let pend=false,pbt=-1,pat=0;const detail=(x,y,R)=>{pend=false;pbt=w.built();pat=
  for(const k of es){const e=E[k];seed=k;if(ed.get(k)>R)break;const nb2=es.filter(j=>j!==k&&Math.abs(ed.get(j)-ed.get(k))<e.len+60);
   if(parks(e))for(let s=8;s<e.len-8&&np<NPK;s+=5.8){if(sr(s)>.5)continue;const q=at(e,s),o=side(k)*(e.w/2-.98),X=q[0]-q[4]*o,Y=q[1]+q[3]*o,a=Math.atan2(q[3],-q[4]);if(w.tahrir?.area(X,Y)&&X>-700)continue;if(Math.hypot(X-x,Y-y)>R||w.bridges.low(X,Y)||hitsWall(X,Y,a,spotDim(X,Y))||crossRoad(X,Y,k,2.4,nb2)||near2(X,Y))continue;{const{hl,hw}=spotDim(X,Y);parked.push({px:X,py:Y,a,pk:1,v:0,pz:gy(X,Y),hl,hw});place(kBlob,np,X,gy(X,Y)+.06,-Y,a,[hw*1.34,1,hl*1.19])}place(park,np,X,gy(X,Y)+.02,-Y,a+(sr(s*7)<.5?Math.PI:0),1);np++}
   if(e.c===2||e.wk&&e.c)for(let s=8;s<e.len&&nl<NLP;s+=e.c===2?32:26){const q=at(e,s);let X,Y,ok=false,sd=1;for(sd of[1,-1]){const o=sd*(e.w/2+.45);X=q[0]-q[4]*o;Y=q[1]+q[3]*o;if(Math.hypot(X-x,Y-y)<R&&inBuilding(X,Y)<0&&inBuilding(X-q[4]*sd*.5,Y+q[3]*sd*.5)<0&&!under(X,Y)&&!crossRoad(X,Y,k,.35,nb2)&&!post(X,Y,1.1)){ok=true;break}}if(!ok||w.tahrir?.area(X,Y))continue;posts.push([X,Y,.12]);place(glow,nl,X,gy(X,Y)+.09,-Y,0,[19,1,19]);place(lamp,nl++,X,gy(X,Y),-Y,Math.atan2(q[4]*sd,q[3]*sd),1)}}
- w.stores.fill({x,y,R,list,mine,hang,sg,posts,parked,nearEdges,project,E,over:[[awn,nw],[brd,nB]],bal:[[awn,nw],[brd,nB],[balI,nI],[balC,nC],[lau,nU],[acm,na]],redo:()=>{dF={x:1e9,y:1e9}}});
  for(const [m,c] of[[balI,nI],[balC,nC],[cor,nK],[hood,nH],[flap,nF],[stub,nS],[lau,nU],[brd,nB],[acm,na],[roofD,nr],[awn,nw],[park,np],[kBlob,np],[lamp,nl],[glow,nl],[dash,nd]]){m.count=c;if(m!==glow&&m!==park&&m!==kBlob)m.visible=c>0;m.instanceMatrix.needsUpdate=true;for(const k in m.A||{})m.A[k].needsUpdate=true}
- clut.fill(x,y,R,{list,es,parked,posts});
- folk.refresh(x,y,R);
- const ns=sg.map((s,i)=>[Math.hypot(s[0]/10-x,s[1]/10-y),i]).filter(s=>s[0]<R*1.1).sort((a,b)=>a[0]-b[0]).slice(0,NS);
- pool.forEach((m,i)=>{const q=ns[i];m.visible=!!q;if(!q)return;const s=sg[q[1]];if(m.userData.i!==q[1]){m.userData.i=q[1];m.material.map=m.material.emissiveMap=sign(q[1]);m.material.needsUpdate=true}const o=hang(q[1]);if(o&&o.hide||w.khan?.near(s[0]/10,s[1]/10,3.5)){m.visible=false;return}if(o){m.scale.set(o.w/3.3,o.h/.82,1);m.position.set(o.x,o.z,-o.y);m.rotation.y=o.a}else{m.scale.set(1,1,1);m.position.set(s[0]/10+s[2]/100*.14,3.75+gy(s[0]/10,s[1]/10),-(s[1]/10+s[3]/100*.14));m.rotation.y=Math.atan2(s[2]/100,-s[3]/100)}})};
+ dJob={x,y,R,list,es,parked,posts,mine,sgn,nw,nB,nI,nC,nU,na};dStage=1;if(sync){detailStep(1);detailStep(2)}};
 // no lamp posts under a flyover
 const under=(x,y)=>nearEdges(x,y,14,e=>e.br).some(k=>{const p=project(E[k],x,y);return p.d<E[k].w/2+2&&p.z>gy(x,y)-1});
 const near2=(X,Y)=>parked.some(p=>Math.hypot(p.px-X,p.py-Y)<5.4);
@@ -220,7 +224,14 @@ const ramp=(d,R,a=.8)=>{const t=Math.max(0,Math.min(1,(R-d)/(R*(1-a))));return t
 let tries=0;
 // may something enter here now? free = any spot is fine (first frame, or a cut to another place)
 const enter=(X,Y,d,R,r,h,free)=>{if(free)return Math.hypot(X-cx,Y-cy,Math.max(0,cz-gy(X,Y)-3))>5;if(d>R*.985)return true;if(d<16)return false;return unseen(X,Y,r,h)};
-const H1=new Map(),H2=new Map(),hk=(x,y,c)=>Math.floor(x/c)*65536+Math.floor(y/c),add=(H,x,y,c,o)=>{const k=hk(x,y,c),a=H.get(k);a?a.push(o):H.set(k,[o])},near=(H,x,y,c,f)=>{const i=Math.floor(x/c),j=Math.floor(y/c);for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){const l=H.get(a*65536+b);if(l)for(const o of l)if(f(o))return o}return null};
+const mkH=(m=2047)=>{const mask=m,head=new Int32Array(mask+1),st=new Int32Array(mask+1),items=[];let cap=1024,next=new Int32Array(cap),kx=new Int32Array(cap),ky=new Int32Array(cap),gen=1,len=0;
+ const grow=()=>{cap*=2;const nn=new Int32Array(cap),nx=new Int32Array(cap),ny=new Int32Array(cap);nn.set(next);nx.set(kx);ny.set(ky);next=nn;kx=nx;ky=ny},hsh=(a,b)=>(Math.imul(a|0,73856093)^Math.imul(b|0,19349663))&mask;
+ return{clear(){if(++gen>=1e9){gen=1;st.fill(0)}len=0},
+  add(a,b,o){if(len>=cap)grow();const h=hsh(a,b),i=len++;items[i]=o;kx[i]=a;ky[i]=b;next[i]=st[h]===gen?head[h]:-1;head[h]=i;st[h]=gen},
+  near(i,j,f){for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){const h=hsh(a,b);if(st[h]!==gen)continue;for(let p=head[h];p!==-1;p=next[p])if(kx[p]===a&&ky[p]===b&&f(items[p]))return items[p]}return null},
+  each(i,j,f){for(let a=i-1;a<=i+1;a++)for(let b=j-1;b<=j+1;b++){const h=hsh(a,b);if(st[h]!==gen)continue;for(let p=head[h];p!==-1;p=next[p])if(kx[p]===a&&ky[p]===b)f(items[p])}},
+  get(k){const a=Math.round(k/65536),b=k-a*65536,h=hsh(a,b);if(st[h]!==gen)return null;let out=null;for(let p=head[h];p!==-1;p=next[p])if(kx[p]===a&&ky[p]===b)(out||(out=[])).push(items[p]);return out}}};
+const H1=mkH(2047),H2=mkH(2047),hk=(x,y,c)=>Math.floor(x/c)*65536+Math.floor(y/c),add=(H,x,y,c,o)=>H.add(Math.floor(x/c),Math.floor(y/c),o),near=(H,x,y,c,f)=>H.near(Math.floor(x/c),Math.floor(y/c),f);
 const inCar=(o,X,Y,m)=>{const dx=X-o.px,dy=Y-o.py,s=Math.sin(o.a),c=-Math.cos(o.a),f=dx*s+dy*c,l=dx*c-dy*s;return Math.abs(f)<(o.hl||2.2)+m&&Math.abs(l)<(o.hw||.88)+m};
 const solid=(X,Y,m,z)=>clut.hit(X,Y,m,z)||!!(w.trees&&w.trees.solid(X,Y,m))||!!span(X,Y,z===undefined?gy(X,Y):z,m)||!!near(H2,X,Y,6,o=>inCar(o,X,Y,m)&&(z===undefined||Math.abs(o.pz-z)<3));
 // posts near a point, looked up in 6 m squares
@@ -255,7 +266,7 @@ const update=(dt,F,walking,cam,pl=null)=>{me=pl;const x=F.x,y=-F.z;dt=Math.min(d
  // 1: a fresh view may be filled anywhere. 2: fast flight or the crowd slider, filled with a soft fade
  const free=first||cut?1:jump>90*dt||boost>0?2:0;
  if(first||Math.hypot(x-cF.x,y-cF.y)>20||Math.abs(cF.r/R0-1)>.06){cF={x,y,r:R0};candP=weigh(nearEdges(x,y,R0,okP),e=>e.c===0?1.2:e.c===1?1.5:1);candV=weigh(nearEdges(x,y,RV,okV),e=>e.c===1?.5:1.5)}
- const dr=(walking?(ri(phone,95,150)):(ri(phone,130,210)));if(Math.hypot(x-dF.x,y-dF.y)>dr*.2||pend&&w.built()!==pbt&&performance.now()-pat>350)detail(x,y,dr);w.U.uDet.value.set(x,-y,dr*.78);if(park.fade)park.fade=[x,-y,dr*.78];
+ const dr=(walking?(ri(phone,95,150)):(ri(phone,130,210))),needD=Math.hypot(x-dF.x,y-dF.y)>dr*.2||pend&&w.built()!==pbt&&performance.now()-pat>350,forceD=first||dF.x>1e8;if(dStage&&!forceD)detailStep(dStage);else if(needD&&(forceD||!me||performance.now()-pat>180))detail(x,y,dr,forceD);w.U.uDet.value.set(x,-y,dr*.78);if(park.fade)park.fade=[x,-y,dr*.78];
  const nP=Math.round(NP*share*light),nV=Math.round(NV*share*light),far=people.far||1e9,farV=carM.far||1e9;
  H1.clear();H2.clear();for(let i=0;i<NP;i++)if(P[i].e>=0)add(H1,P[i].px,P[i].py,2,P[i]);for(let i=0;i<NV;i++)if(K[i].e>=0)add(H2,K[i].px,K[i].py,6,K[i]);for(const p of parked)add(H2,p.px,p.py,6,p);
  const off=(i,o)=>{o.e=-1;o.f=0;hide(people,i);hide(pBlob,i)},offV=(i,o)=>{o.e=-1;o.f=0;o.out=0;o.st=0;hide(carM,i);hide(vBlob,i)};
@@ -335,4 +346,4 @@ S.remove(roofD);const clut=initClutter(w,{E,P,cats,at,nearEdges,project,crossRoa
 const solidAt=(x,y,r,z)=>{const p=post(x,y,r);if(p)return[x-p[0],y-p[1],0];const hd=w.trees&&w.trees.solid(x,y,r);if(hd)return hd;const cl=clut.push(x,y,r,z);if(cl)return cl;const bh=span(x,y,z,r);if(bh)return[bh[0],bh[1],0];const c=near(H2,x,y,6,o=>inCar(o,x,y,r)&&Math.abs(o.pz-z)<3);if(c){const s=Math.sin(c.a),k=-Math.cos(c.a),dx=x-c.px,dy=y-c.py,f=dx*s+dy*k,l=dx*k-dy*s;return Math.abs(f)/(c.hl||2.2)>Math.abs(l)/(c.hw||.88)?[s*Math.sign(f),k*Math.sign(f),0]:[k*Math.sign(l),-s*Math.sign(l),0]}const h=near(H1,x,y,2,o=>Math.hypot(o.px-x,o.py-y)<r+.18&&Math.abs((o.z??z)-z)<2);return h?[x-h.px,y-h.py,1]:null};
 w.night={lamp,glow,pool};
 w.fixed=TR;
-return w.life={clut,real,solidAt,get vehicles(){return vehicles},near:(x,y,r)=>nearEdges(x,y,r,()=>true),shiny:shinyM,addGiza,camels,update,show,nearestStreet,deck,petCat,crowd:v=>{share=v;boost=1.5},lighten(){light=Math.max(.4,light*.7);dF={x:1e9,y:1e9}},cats,P,K,folk,redo(){first=true;for(const o of[...P,...K])o.e=-1;for(const c of[...cats,...camels])c.x=1e6},dbg:{E,inCar,unseen,ramp,get R0(){return R0},get RV(){return RV},get RC(){return RC},get parked(){return parked},get posts(){return posts},w,okV,laneAt,flow,parks,side,project,nearEdges,near,roomAt,hitsWall,redetail(){const n=dF;dF={x:1e9,y:1e9};detail(n.x,n.y,150)}}}}
+return w.life={clut,real,solidAt,get vehicles(){return vehicles},near:(x,y,r)=>nearEdges(x,y,r,()=>true),shiny:shinyM,addGiza,camels,update,show,nearestStreet,deck,petCat,crowd:v=>{share=v;boost=1.5},lighten(){light=Math.max(.4,light*.7);dF={x:1e9,y:1e9}},cats,P,K,folk,redo(){first=true;for(const o of[...P,...K])o.e=-1;for(const c of[...cats,...camels])c.x=1e6},dbg:{E,inCar,unseen,ramp,get R0(){return R0},get RV(){return RV},get RC(){return RC},get parked(){return parked},get posts(){return posts},w,okV,laneAt,flow,parks,side,project,nearEdges,near,roomAt,hitsWall,redetail(){const n=dF;dF={x:1e9,y:1e9};detail(n.x,n.y,150,true)}}}}

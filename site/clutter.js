@@ -188,7 +188,7 @@ const it=(k,x,y,z,a,s,A,B,C,m0,m1,m3,hl=0,hw=0,ux=1,uy=0)=>({k,x,y,z,a,s,A,B,C,m
 const cable=(out,x0,y0,z0,x1,y1,z1,sag,r,h)=>w.ads&&w.ads.cuts(x0,y0,z0,x1,y1,z1)?0:out.push(it('wire',(x0+x1)/2,(y0+y1)/2,0,0,1,[x0,z0,-y0],[x1,z1,-y1],pickOf(WIRE,h),sag,r,h));
 const hitWall=(x,y,nx,ny,far)=>{for(let d=.6;d<=far;d+=.6){const b=inBuilding(x+nx*d,y+ny*d);if(b>=0){let a=d-.6,c=d;for(let i=0;i<5;i++){const m=(a+c)/2;inBuilding(x+nx*m,y+ny*m)>=0?c=m:a=m}return{b,x:x+nx*a,y:y+ny*a,top:base(b)+BL[b][0]/10}}}return null};
 const clearAir=(x0,y0,z0,x1,y1,z1,sag)=>{for(let i=1;i<8;i++){const t=i/8,x=x0+(x1-x0)*t,y=y0+(y1-y0)*t,z=z0+(z1-z0)*t-sag*4*t*(1-t),b=inBuilding(x,y);if(b>=0&&base(b)+BL[b][0]/10>z-.3||z<gy(x,y)+4.7)return false}return true};
-const SC=new Map(),HC=new Map();let nBL=0;
+const SC=new Map(),HC=new Map(),tVer=new Map(),tHit=(d,x,y,m)=>{for(let i=Math.floor((x-m)/500);i<=Math.floor((x+m)/500);i++)for(let j=Math.floor((y-m)/500);j<=Math.floor((y+m)/500);j++)if(d.has((i+1000)*4096+(j+1000)))return true;return false};let nBL=0;
 const bike=(out,x,y,a,h,dust)=>{const sc=H(h,1,90)<.42;out.push(it(sc?'scoot':'moto',x,y,gy(x,y),a,1,pickOf(sc?VESPA:BIKE,H(h,2,90)),pickOf(BOX,H(h,3,90)),ONE,H(h,4,90),.15+.5*H(h,5,90),dust,.92,.32,Math.sin(a),-Math.cos(a)))};
 // a sheet of paper flat against a wall that looks towards (nx, ny)
 const paper=(x,y,z,nx,ny,wd,hg,h,tear)=>{const o=it('bill',x,y,z,0,1,ONE,ONE,ONE,H(h,1,95),(H(h,2,95)*16|0)+Math.min(.79,Math.max(0,tear)),.10+.35*H(h,3,95)),r=(H(h,4,95)-.5)*.10,c=Math.cos(r),s=Math.sin(r),ux=-ny,uy=nx;o.M=[ux*c*wd,s*wd,-uy*c*wd,0, -ux*s*hg,c*hg,uy*s*hg,0, nx,0,-ny,0, x,z,-y,1];return o};
@@ -269,7 +269,8 @@ const solid=o=>{const r=Math.hypot(o.hl,o.hw)+.9;for(let i=Math.floor((o.x-r-ox)
 const hit=(x,y,m,z)=>{const i=Math.floor((x-ox)/2),j=Math.floor((y-oy)/2);if(i<0||j<0||i>=ON||j>=ON||!OC[i*ON+j])return null;const a=SG.get(Math.floor(x/CELL)*65536+Math.floor(y/CELL));if(a)for(const o of a){const dx=x-o.x,dy=y-o.y;if(Math.abs(dx*o.ux+dy*o.uy)<o.hl+m&&Math.abs(dx*o.uy-dy*o.ux)<o.hw+m&&(z===undefined||z-o.z<2.4))return o}return null};
 // called from life.js whenever the near zone is rebuilt. list: houses by distance, es: streets, posts: [x, y, radius] of trunks and lamps, parked: cars
 const vend=initVendors(w,X,{it,quarter,quiet,home,hit,pools}),NIL={far:1,L:[]};
-const fill=(x,y,R,{list,es,parked,posts})=>{if(nBL!==BL.length||SC.size>6000||HC.size>9000){nBL=BL.length;SC.clear();HC.clear()}
+const fill=(x,y,R,{list,es,parked,posts})=>{if(w.blStamp){let dt=null;for(let i=Math.floor((x-R)/500);i<=Math.floor((x+R)/500);i++)for(let j=Math.floor((y-R)/500);j<=Math.floor((y+R)/500);j++){const tk=(i+1000)*4096+(j+1000),sv=w.blStamp(i*500+250,j*500+250,1),pv=tVer.get(tk);if(pv!==sv){tVer.set(tk,sv);if(pv!==undefined)(dt||(dt=new Set())).add(tk)}}if(dt){for(const k of SC.keys()){const p=E[k].p[0];if(tHit(dt,p[0],p[1],Math.max(20,E[k].len*.5+20)))SC.delete(k)}for(const b of HC.keys()){const o=b*4;if(tHit(dt,(box[o]+box[o+2])*.5,(box[o+1]+box[o+3])*.5,20))HC.delete(b)}}}else if(nBL!==BL.length){nBL=BL.length;SC.clear();HC.clear()}
+ if(SC.size>6000)SC.clear();if(HC.size>9000)HC.clear();
  SG.clear();OC.fill(0);ox=x-ON;oy=y-ON;for(const k in pools)pools[k].L.length=0;
  const near=posts.filter(p=>Math.abs(p[0]-x)<R&&Math.abs(p[1]-y)<R),put=o=>{if(w.plateau?.inside(o.x,o.y)||w.tahrir?.bare?.(o.x,o.y))return;const p=pools[o.k]||NIL,r0=R*p.far,vx=o.x-x,vy=o.y-y,d2=vx*vx+vy*vy;if(d2>r0*r0)return;if(w.bridges.low(o.x,o.y))return;
   if(o.hl){const r=Math.hypot(o.hl,o.hw);for(const q of near){const dx=q[0]-o.x,dy=q[1]-o.y;if(Math.abs(dx)<r+.3&&Math.abs(dy)<r+.3&&Math.abs(dx*o.ux+dy*o.uy)<o.hl+q[2]+.1&&Math.abs(dx*o.uy-dy*o.ux)<o.hw+q[2]+.1)return}

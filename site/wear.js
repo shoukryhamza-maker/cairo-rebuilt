@@ -154,5 +154,5 @@ let rad=RL,cur=RL;const run=(j,ms)=>{const t=performance.now();for(;;){if(j.next
 return{start(w,life){W=w;L=life;E=life.dbg.E},stats:()=>({sheets:sheets.count,rounds:rounds.count,holes:holes.count,rad,N}),
  // F is what the viewer looks at. Work is cut into slices well under a millisecond, unless the viewer has just jumped somewhere new
  tick(F){if(!E)return;const x=F.x,z=F.z,far=Math.hypot(x-fx,z-fz);
-  if(far>N*.13||E.length!==nE&&!job){const j=far>N*.36||fx>1e8;if(!job||j){job=field(x,z);fx=x;fz=z;nE=E.length}if(j)job=run(job,1e4)}else if(!job&&Math.hypot(x-lx,z-lz)>(phone?6:8)&&!ljob){ljob=litter(x,z);const j=Math.hypot(x-lx,z-lz)>RL*.5;lx=x;lz=z;if(j)ljob=run(ljob,1e4)}
+  if(far>N*.13||E.length!==nE&&!job){const j=far>N*.36||fx>1e8;if(!job||j){job=field(x,z);fx=x;fz=z;nE=E.length}if(j)job=run(job,2.0)}else if(!job&&Math.hypot(x-lx,z-lz)>(phone?6:8)&&!ljob){ljob=litter(x,z);const j=Math.hypot(x-lx,z-lz)>RL*.5;lx=x;lz=z;if(j)ljob=run(ljob,1.5)}
   if(job)job=run(job,.45);else if(ljob)ljob=run(ljob,.45);const v=cam.position.y-F.y<260;sheets.visible=rounds.visible=holes.visible=v;const u=U.uWl.value;cur=Math.min(rad,cur+.25);u.set(x,z,Math.max(6,cur-(phone?7:9)))}}}

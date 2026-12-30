@@ -27,7 +27,7 @@ float sunSh0(vec3 N){
  // level ground casts nothing itself, so it needs almost no safety gap: shadows meet the foot of the wall
  float g=N.y>.995?.14:1.;q+=n*t*.6*g;float b=(t*(n.z>.1?.35+1.05*sl:2.5)+.004)*g;
  vec2 o=vec2(float(c&1),float(c>>1))*.5,uv=((q.xy-A.xy)*A.z*.5+.5)*.5+o,k=vec2(A.z*.25),lo=o+.0006,hi=o+.4994;uv.y*=uMtA.y;k.y*=uMtA.y;lo.y*=uMtA.y;hi.y*=uMtA.y;float zr=(B.x-q.z-b)*B.y;
- float a0=j*6.2831853,pen=t*.85,cv=1.;int nb=c<2?int(uShN.x):0,nt=c<2?int(uShN.y):max(2,int(uShN.y)/2);
+ float a0=j*6.2831853,pen=t*.85,cv=1.;int nb=c==0?int(uShN.x):0,nt=c==0?int(uShN.y):c==1?max(4,int(uShN.y)/2):max(2,int(uShN.y)/3);
  if(nb>0){float R=max(.75,t*2.),sum=0.,cnt=0.;for(int i=0;i<nb;i++){float r=sqrt((float(i)+j*.8)/float(nb))*R,a=a0+float(i)*2.3999632;vec2 d=vec2(cos(a),sin(a))*r;float z=unpackRGBAToDepth(textureLod(uShZ,clamp(uv+d*k,lo,hi),0.)),f=zr-dot(d,s)*B.y;if(z<f){sum+=f-z;cnt+=1.;}}
   if(cnt<.5)return 1.;cv=min(1.,cnt*.5);pen=clamp(sum/cnt/B.y*uShN.z,t*.6,R);}
  float sh=0.;for(int i=0;i<nt;i++){float r=sqrt((float(i)+.5)/float(nt))*pen,a=a0+float(i)*2.3999632;vec2 d=vec2(cos(a),sin(a))*r;sh+=texture(uShD,vec3(clamp(uv+d*k,lo,hi),zr-dot(d,s)*B.y));}
@@ -111,7 +111,7 @@ T.Material.prototype.onBeforeCompile=function(s){if(s.uniforms&&s.uniforms.direc
 const LOOK=[1,1,2,2,4,8],suns=[sun];let bike=null;for(let k=1;k<6;k++){const l=new T.DirectionalLight(0,0);l.castShadow=true;S.add(l,l.target);suns.push(l)}
 suns.forEach((l,k)=>{const s=l.shadow,c=k&3;s.mapSize.set(TILE,TILE);s.autoUpdate=false;let due=false;Object.defineProperty(s,'needsUpdate',{get:()=>due,set(v){due=v;if(!v)cam.layers.mask=1}});s._viewports[0].set(c&1,c>>1,1,1);if(k===5){s.mapSize.set(TB,TB);s._viewports[0].set(0,AT/TB,1,1)}if(k===4)s.camera=new T.PerspectiveCamera(74,1,.35,70);
  // three asks for the map right before it clears and draws it: the moment to fence off this quarter and choose who casts
- Object.defineProperty(s,'map',{get(){if(k===5)atlas.scissor.set(0,AT,TB,TB);else atlas.scissor.set((c&1)*TILE,(c>>1)*TILE,TILE,TILE);return atlas},set(){}});const u=s.updateMatrices;s.updateMatrices=function(a,b){cam.layers.mask=LOOK[k];if(bike)for(const m of bike)m.castShadow=k===5;return u.call(this,a,b)}});
+ Object.defineProperty(s,'map',{get(){if(k===5)atlas.scissor.set(0,AT,TB,TB);else atlas.scissor.set((c&1)*TILE,(c>>1)*TILE,TILE,TILE);return atlas},set(){}});const u=s.updateMatrices;s.updateMatrices=function(a,b){cam.layers.mask=LOOK[k];if(bike)for(const m of bike)m.castShadow=k===5;if(k===4)R.__shCull?.(l.position.x,l.position.y,l.position.z,82);else R.__shCull?.(0,0,0,0);return u.call(this,a,b)}});
 const pend=[0,0,0,0,0];
 const RAT=phone?3.4:3.5,cen=[0,1,2,3].map(()=>new T.Vector3(1e9,0,0)),rad=[0,0,0,0],ax=new T.Vector3,ay=new T.Vector3,az=new T.Vector3,F0=new T.Vector3,tmp=new T.Vector3,UP=new T.Vector3(0,1,0);let r0=0,n=0,farT=0,far3=0,lastFar=0;
 // big things (buildings, trees, monuments) also cast in the two far maps; street detail only in the near ones; the bike not in its own beam
@@ -119,7 +119,7 @@ const sort=()=>{for(const o of S.children)if(o.isMesh&&o.castShadow){const m=o.r
 const draw=(k,at)=>{const r=r0*RAT**k,t=2*r/TILE,l=suns[k],c=l.shadow.camera,x=Math.round(at.dot(ax)/t)*t,y=Math.round(at.dot(ay)/t)*t,z=Math.round(at.dot(az)/8)*8;cen[k].copy(at);rad[k]=r;
  const up=1700+Math.min(2600,r*1.6),far=up+r*2.2+700;l.target.position.set(0,0,0).addScaledVector(ax,x).addScaledVector(ay,y).addScaledVector(az,z);l.position.copy(l.target.position).addScaledVector(az,up);c.left=c.bottom=-r;c.right=c.top=r;c.near=0;c.far=far;c.updateProjectionMatrix();l.updateMatrixWorld();l.target.updateMatrixWorld();
  const O=G.uShO.value;G.uShC.value[k].set(x-O.dot(ax),y-O.dot(ay),1/r,t);G.uShQ.value[k].set(z+up-O.dot(az),1/far,far,0);l.shadow.needsUpdate=true;pend[k]=1;R.shadowMap.needsUpdate=true};
-let sunSet=false;const F1=new T.Vector3,F2=new T.Vector3,F3=new T.Vector3,fd=new T.Vector2;const shadows=(F,riding,stale,dyn,q,night,bird,moto)=>{n++;cam.layers.mask=1;pend.fill(0);const D=cam.position.distanceTo(F);let w=riding?(phone?20:22):Math.max(phone?20:22,Math.min(420,D*.36));let all=false;if(bird)w=60;
+let sunSet=false,budget=0;const F1=new T.Vector3,F2=new T.Vector3,F3=new T.Vector3,fd=new T.Vector2;const shadows=(F,riding,stale,dyn,q,night,bird,moto)=>{n++;cam.layers.mask=1;pend.fill(0);const D=cam.position.distanceTo(F);let w=riding?(phone?20:22):Math.max(phone?20:22,Math.min(420,D*.36));let all=false;if(bird)w=60;
  if(!r0||w/r0>1.22||w/r0<.8||bird&&r0!==w){r0=w;all=true}
  const hi=cam.position.y-F.y,low=riding||!!bird||hi<130;if(riding)F0.copy(cam.position).lerp(F,.5).setY(F.y);else F0.copy(F);F1.copy(F0);F2.copy(F3.copy(F));
  // in the air the maps keep one size, whatever the height, and lie ahead of the kite, each as far as it reaches: nothing resizes or swings about
@@ -127,12 +127,12 @@ let sunSet=false;const F1=new T.Vector3,F2=new T.Vector3,F3=new T.Vector3,fd=new
  // the frame of reference only moves with the sun or a long way, never while it would show
  if(az.distanceToSquared(S.userData.sunDir)>1e-9){all=true;az.copy(S.userData.sunDir);ax.crossVectors(UP,az).normalize();ay.crossVectors(az,ax);G.uShR.value.set(ax.x,ax.y,ax.z,ay.x,ay.y,ay.z,az.x,az.y,az.z)}
  if(!sunSet||G.uShO.value.distanceToSquared(F)>9e6){G.uShO.value.copy(F).round();sunSet=true;all=true}
- const beam=!phone&&riding&&night>.3&&q>=2&&!!G.uBmP.value.w,moved=(k,m)=>cen[k].distanceToSquared(k?k<2?F1:k<3?F2:F3:F0)>(rad[k]*m)**2;let did=false;
+ const beam=!phone&&budget<2&&riding&&night>.3&&q>=2&&!!G.uBmP.value.w,moved=(k,m)=>cen[k].distanceToSquared(k?k<2?F1:k<3?F2:F3:F0)>(rad[k]*m)**2;let did=false;
  if(stale&&!farT)farT=Math.max(n,lastFar+15);if(all)farT=0;
  // near: every third frame while cars and people move (on phones they cast no shadow here, so only as you travel). next: every fourth. The far two only when you have travelled, one per frame
- const live=dyn&&low,slow=night>.5,air=!!bird&&hi>130;
- if(all||stale||moved(0,.12)||live&&!beam&&!phone&&n%(slow?4:air?8:3)===0){if(!beam||all){draw(0,F0);did=true}}
- if(all||stale||moved(1,.15)||live&&!phone&&n%(slow?12:air?16:6)===1){draw(1,F1);did=true}
+ const live=dyn&&low,slow=night>.5,air=!!bird&&hi>130,c0=budget>=2?8:budget===1?Math.max(5,air?8:5):slow?4:air?8:3,c1=budget>=2?16:budget===1?Math.max(10,air?16:10):slow?12:air?16:6;
+ if(all||stale||moved(0,.12)||live&&!beam&&!phone&&n%c0===0){if(!beam||all){draw(0,F0);did=true}}
+ if(all||stale||moved(1,.15)||live&&!phone&&n%c1===1){draw(1,F1);did=true}
  const st2=farT&&n>=farT;
  if(all||moved(2,.16)||st2){sort();draw(2,F2);did=true;if(farT)far3=1;farT=0;lastFar=n}
  if(all||!pend[2]&&(moved(3,.16)||far3)){sort();draw(3,F3);did=true;far3=0}
@@ -140,7 +140,7 @@ let sunSet=false;const F1=new T.Vector3,F2=new T.Vector3,F3=new T.Vector3,fd=new
  // the bike: three and a half metres of the world, every frame
  if(riding&&moto){if(!bike){bike=[];moto.root.traverse(m=>{if(m.isMesh){m.layers.enable(3);bike.push(m)}})}const m=moto.me,l=suns[5],c=l.shadow.camera,r=1.75,t=2*r/TB,O=G.uShO.value,P=tmp.set(m.x,m.z+.85,-m.y),x=Math.round(P.dot(ax)/t)*t,y=Math.round(P.dot(ay)/t)*t,z=P.dot(az);l.target.position.set(0,0,0).addScaledVector(ax,x).addScaledVector(ay,y).addScaledVector(az,z);l.position.copy(l.target.position).addScaledVector(az,3);c.left=c.bottom=-r;c.right=c.top=r;c.near=0;c.far=30;c.updateProjectionMatrix();l.updateMatrixWorld();l.target.updateMatrixWorld();G.uMtC.value.set(x-O.dot(ax),y-O.dot(ay),1/r,t);G.uMtQ.value.set(z+3-O.dot(az),1/30,z-O.dot(az),0);l.shadow.needsUpdate=true;R.shadowMap.needsUpdate=true}else G.uMtC.value.z=0;
  if(bird){const m=bird.mesh,e=m.matrixWorld.elements,O=G.uShO.value,P=tmp.copy(m.position).sub(O),a=e[0]*ax.x+e[1]*ax.y+e[2]*ax.z,b=e[8]*ax.x+e[9]*ax.y+e[10]*ax.z,c=e[0]*ay.x+e[1]*ay.y+e[2]*ay.z,d=e[8]*ay.x+e[9]*ay.y+e[10]*ay.z;let q=a*d-b*c;q=(q<0?-1:1)*Math.max(.22,Math.abs(q));G.uBdC.value.set(P.dot(ax),P.dot(ay),P.dot(az),bird.B.span);G.uBdM.value.set(d/q,-b/q,-c/q,a/q)}else G.uBdC.value.w=0;
- G.uShN.value.set(slow||!q?0:phone?(q>1?5:4):q>2?10:q>1?8:5,slow?3:phone?(q>1?6:4):q>2?12:q>1?9:6,.013,U.uFr?U.uFr.value:0);
+ G.uShN.value.set(budget>=2||slow||!q?0:budget===1?(phone?3:q>1?5:4):phone?(q>1?5:4):q>2?10:q>1?8:5,budget>=2?4:budget===1?(slow?3:phone?4:q>2?7:5):slow?3:phone?(q>1?6:4):q>2?12:q>1?9:6,.013,U.uFr?U.uFr.value:0);
  G.uLN.value.z=0;if(beam){const l=suns[4],p=G.uBmP.value,c=l.shadow.camera;l.position.set(p.x,p.y,p.z);l.target.position.copy(l.position).add(G.uBmD.value);l.updateMatrixWorld();l.target.updateMatrixWorld();l.shadow.updateMatrices(l);cam.layers.mask=1;G.uBmM.value.copy(l.shadow.matrix);l.shadow.needsUpdate=true;pend[0]=0;suns[0].shadow.needsUpdate=false;pend[4]=1;R.shadowMap.needsUpdate=true;G.uLN.value.z=1;G.uShC.value[0].z=1e9;cen[0].set(1e9,0,0)}
  return did&&!live};
 // ==== the light map. Shops, signs, doors and lamps are added up once as you move; vehicles are added every frame
@@ -206,4 +206,4 @@ let nV=0;const night=(F,riding,life,q)=>{const v=U.uNight.value,on=v>.01,D=cam.p
  const v2=W?W.lamp.instanceMatrix.version:0;if(Math.hypot(F.x-CX,F.z-CZ)>half*.12||Math.abs(half/HS-1)>.2||v2!==lv||ab.x!==b.x||ab.y!==b.y||ab.z!==b.z||!SG&&nV%30===1){lv=v2;ab.set(b.x,b.y,b.z);refill(F,half)}
  if(!phone||nV%2){vehicles(life);into(B,sV)}};
 S.userData.sunDir=new T.Vector3(.5,.7,.5).normalize();
-return{G,atlas,suns,A,B,get stats(){return{static:nS,vehicles:gV.instanceCount,r0,rad}},frame(F,riding,stale,dyn,post,life,sunDir,bird,moto){const q=post?post.q:0;S.userData.sunDir.copy(sunDir);night(F,riding,life,q);return shadows(F,riding,stale,dyn,q,U.uNight.value,bird,moto)}}}
+return{G,atlas,suns,A,B,setBudget(tier){budget=Math.max(0,Math.min(2,tier|0))},get stats(){return{static:nS,vehicles:gV.instanceCount,r0,rad}},frame(F,riding,stale,dyn,post,life,sunDir,bird,moto){const q=post?post.q:0;S.userData.sunDir.copy(sunDir);night(F,riding,life,q);return shadows(F,riding,stale,dyn,q,U.uNight.value,bird,moto)}}}

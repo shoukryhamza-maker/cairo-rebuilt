@@ -52,7 +52,7 @@ export const unfilm=(rgb,ex,out)=>{const t=rgb.map(v=>v<=.0031308?v*12.92:1.055*
 // the scene is drawn in one layer; normals come from the depth picture and only the camera's own movement is known.
 export const oneLayer=gl=>{const x=gl.getExtension('WEBGL_debug_renderer_info');return/[?&]one\b/.test(location.search)||/Direct3D|D3D/i.test(x?gl.getParameter(x.UNMASKED_RENDERER_WEBGL):gl.getParameter(gl.RENDERER))};
 const NRM=`
-vec4 gbN(vec2 q){vec2 e=2.5/res;vec3 c=vpos(q),l=c-vpos(q-vec2(e.x,0.)),r=vpos(q+vec2(e.x,0.))-c,d=c-vpos(q-vec2(0.,e.y)),t=vpos(q+vec2(0.,e.y))-c;vec3 n=normalize(cross(abs(l.z)<abs(r.z)?l:r,abs(d.z)<abs(t.z)?d:t));return vec4(n.z<0.?-n.xy:n.xy,0.,0.);}
+vec4 gbN(vec2 q){vec2 e=2.5/res;vec3 c=vpos(q),r=vpos(q+vec2(e.x,0.))-c,t=vpos(q+vec2(0.,e.y))-c;vec3 n=normalize(cross(r,t)+vec3(0.,0.,1e-6));return vec4(n.z<0.?-n.xy:n.xy,0.,0.);}
 `;
 export function initPost(R,S,cam,U,{phone,sunDir}){
 const gl=R.getContext();if(!R.capabilities.isWebGL2||!(R.extensions.has('EXT_color_buffer_float')||R.extensions.has('EXT_color_buffer_half_float')))return null;const one=oneLayer(gl);
@@ -93,7 +93,7 @@ void main(){ivec2 ip=ivec2(gl_FragCoord.xy);vec3 m=vec3(0.),s=vec3(0.),c=vec3(0.
 // ---- motion blur along each pixel's own movement; what moves with the camera stays sharp
 const mMB=pass(VIEW+`uniform sampler2D tI,tG;uniform vec2 px,res,jit;uniform mat4 uPV;uniform float uSh,frame;out vec4 o;
 vec2 vel(vec2 q){float d=textureLod(tD,q,0.).r;vec4 vp=iP*vec4(vec3(q,d)*2.-1.,1.),pc=uPV*vec4(vp.xyz/vp.w,1.);return q-jit-(pc.xy/pc.w*.5+.5)+textureLod(tG,q,0.).zw;}
-void main(){vec2 v=vel(uv)*uSh;vec3 c=texture(tI,uv).rgb;float l=length(v*res),M=res.y*.030;if(l<.75){o=vec4(c,1.);return;}if(l>M)v*=M/l;float z=-vpos(uv).z,W=1.,j=ign(gl_FragCoord.xy+5.588238*mod(frame,64.))-.5;vec3 s=c;for(int i=0;i<MB;i++){float t=(float(i)+.5+j)/float(MB)-.5;vec2 q=uv+v*t;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)continue;float zz=-vpos(q).z,w=zz>z-.02*z-.15?1.:sat(length(vel(q)*uSh*res)/l-.25);s+=min(texture(tI,q).rgb,vec3(24.))*w;W+=w;}o=vec4(s/W,1.);}`,{...u,tI:{value:null},uSh:{value:.5}},{MB:phone?7:12});
+void main(){vec2 v=vel(uv)*uSh;vec3 c=texture(tI,uv).rgb;float l=length(v*res),M=res.y*.030;if(l<.75){o=vec4(c,1.);return;}if(l>M)v*=M/l;float z=-vpos(uv).z,W=1.,j=ign(gl_FragCoord.xy+5.588238*mod(frame,64.))-.5;vec3 s=c;for(int i=0;i<MB;i++){float t=(float(i)+.5+j)/float(MB)-.5;vec2 q=uv+v*t;if(q.x<0.||q.y<0.||q.x>1.||q.y>1.)continue;float zz=-vpos(q).z,w=zz>z-.02*z-.15?1.:.15;s+=min(texture(tI,q).rgb,vec3(24.))*w;W+=w;}o=vec4(s/W,1.);}`,{...u,tI:{value:null},uSh:{value:.5}},{MB:phone?7:12});
 const mDn=pass(`uniform sampler2D tI;uniform vec2 ip;uniform float first;out vec4 o;vec3 t(float x,float y){return min(texture(tI,uv+ip*vec2(x,y)).rgb,vec3(40.));}float kw(vec3 c){return first>0.?1./(1.+lum(c)*.5):1.;}
 void main(){vec3 a=t(-2.,2.),b=t(0.,2.),c=t(2.,2.),d=t(-2.,0.),e=t(0.,0.),f=t(2.,0.),g=t(-2.,-2.),h=t(0.,-2.),i=t(2.,-2.),j=t(-1.,1.),k=t(1.,1.),l=t(-1.,-1.),m=t(1.,-1.);vec3 q0=(j+k+l+m)*.25,q1=(a+b+d+e)*.25,q2=(b+c+e+f)*.25,q3=(d+e+g+h)*.25,q4=(e+f+h+i)*.25;float w0=.5*kw(q0),w1=.125*kw(q1),w2=.125*kw(q2),w3=.125*kw(q3),w4=.125*kw(q4);o=vec4((q0*w0+q1*w1+q2*w2+q3*w3+q4*w4)/(w0+w1+w2+w3+w4),1.);}`,{tI:{value:null},ip:{value:new T.Vector2},first:{value:0}});
 const mUp=pass(`uniform sampler2D tI,tB;uniform vec2 ip;uniform float k;out vec4 o;void main(){vec3 s=texture(tI,uv).rgb*4.;for(int i=-1;i<=1;i++)for(int j=-1;j<=1;j++)if(i!=0||j!=0)s+=texture(tI,uv+ip*vec2(i,j)).rgb*(i==0||j==0?2.:1.);o=vec4(mix(texture(tB,uv).rgb,s/16.,k),1.);}`,{tI:{value:null},tB:{value:null},ip:{value:new T.Vector2},k:{value:.6}});
@@ -105,14 +105,14 @@ void main(){vec2 q=1./res;vec3 c=texture(tI,uv).rgb;vec3 a=texture(tI,uv+vec2(q.
  vec3 mn=min(c,min(min(a,b),min(d,e))),mx=max(c,max(max(a,b),max(d,e)));float w=-sqrt(sat(min(lum(mn),4.-min(4.,lum(mx)))/max(1e-3,lum(mx))))*.145;c=max(vec3(0.),(c+(a+b+d+e)*w)/(1.+4.*w));c=clamp(c,mn*.8,mx*1.2);
  vec3 bl=texture(tB,uv).rgb;c=mix(c,bl,uBl);
 #ifdef RAYS
- if(uRay>0.){vec2 v=(uSun2-uv)/float(RAYS)*.85,p=uv+v*ign(gl_FragCoord.xy+5.588238*mod(frame,64.));float s=0.,k=1.;for(int i=0;i<RAYS;i++){s+=(textureLod(tD,p,0.).r>=1.?1.:0.)*k;k*=.955;p+=v;}float r=length((uSun2-uv)*vec2(res.x/res.y,1.));c+=uSunCol*s/float(RAYS)*uRay*exp(-r*2.6);}
+ if(uRay>0.002){vec2 v=(uSun2-uv)/float(RAYS)*.85,p=uv+v*ign(gl_FragCoord.xy+5.588238*mod(frame,64.));float s=0.,k=1.;for(int i=0;i<RAYS;i++){s+=(textureLod(tD,p,0.).r>=1.?1.:0.)*k;k*=.955;p+=v;}float r=length((uSun2-uv)*vec2(res.x/res.y,1.));c+=uSunCol*s/float(RAYS)*uRay*exp(-r*2.6);}
 #endif
  float ad=texelFetch(tE,ivec2(0),0).r;float ex=uEx*mix(1.,clamp(pow(.30/max(ad,.02),.38),.80,1.28),uAd);vec2 g=uv-.5;g.x*=mix(1.,res.x/res.y,.5);c*=ex*(1.-dot(g,g)*.42);
  c=film(c);float l=lum(c);c=mix(c*vec3(.985,1.,1.02),c*vec3(1.018,1.002,.975),smoothstep(.15,.75,l));
  c+=(ign(gl_FragCoord.xy+vec2(frame*3.17,frame*1.93))-.5)*(uGrain*(1.-l*.6)+1./255.);o=vec4(c,1.);}`,{tI:{value:null},tB:{value:null},tE:{value:adA.texture},tD:u.tD,res:u.res,uSun2:{value:new T.Vector2},uSunCol:U.uSunCol,uNight:U.uNight,uEx:{value:1.4},uBl:{value:.05},frame:u.frame,uGrain:{value:.014},uRay:{value:0},uAd:{value:1}},phone?{}:{RAYS:18});
 const draw=(m,t)=>{quad.material=m;R.setRenderTarget(t);R.render(qs,qc)};
 // quality steps: what to leave out first when a device is slow
-const Q=[{ao:0,ssr:0,mb:0,ray:0,bl:4},{ao:1,ssr:0,mb:0,ray:0,bl:4},{ao:1,ssr:0,mb:1,ray:0,bl:5},{ao:1,ssr:1,mb:1,ray:1,bl:6}];let q=phone?2:3,W=4,H=4,cut=true,n=0,ping=0;
+const Q=[{ao:0,ssr:0,mb:0,ray:0,bl:4},{ao:1,ssr:0,mb:0,ray:0,bl:4},{ao:1,ssr:0,mb:1,ray:0,bl:5},{ao:1,ssr:1,mb:1,ray:1,bl:5}];let q=phone?2:3,W=4,H=4,cut=true,n=0,ping=0;
 const VC=new T.Matrix4,Pu=new T.Matrix4,Vr=new T.Matrix4,pV=new T.Matrix4,pP=new T.Matrix4,pPos=new T.Vector3,M=new T.Matrix4,v3=new T.Vector3,v4=new T.Vector4;U.uMV={value:new T.Matrix4};
 const hal=(i,b)=>{let f=1,r=0;while(i>0){f/=b;r+=f*(i%b);i=Math.floor(i/b)}return r};
 return{warm:W=>W.passes(quad,made.map(m=>[m,m===mOut])),get q(){return q},set q(v){q=Math.max(0,Math.min(phone?2:3,v));cut=true},max:phone?2:3,one,cut(){cut=true},targets:{G,ao1,comp,hA},
